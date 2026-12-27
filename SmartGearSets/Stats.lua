@@ -1,0 +1,262 @@
+-- Stats.lua: the Character Stats page as tiles plus categories you can fold.
+-- Values and tooltips come from Blizzard's own stat functions. Their list is
+-- only hidden, so switching back needs no reload.
+local ADDON, ns = ...
+
+local pane = CharacterStatsPaneScrollBox
+local WIDTH, GAP, ROW, HEADER = 193, 4, 18, 22
+
+local panel = CreateFrame("Frame", nil, pane)
+panel:SetAllPoints()
+panel:Hide()
+
+-- Fill a tile or row from Blizzard's function; says whether to show the stat.
+-- The game may withhold stats in a fight: then the last known value stays.
+local function fill(frame, update, hideAt)
+    local ok, visible = pcall(function()
+        frame:Show()
+        local value = update(frame, "player")
+        return frame:IsShown() and not (hideAt ~= nil and value == hideAt)
+    end)
+    if ok then frame.known = visible end
+    frame:SetShown(frame.known or false)
+    return frame.known
+end
+
+local function statUpdater(name)
+    local info = PAPERDOLL_STATINFO[name]
+    return info and info.updateFunc
+end
+
+-- Tiles -----------------------------------------------------------------------
+
+local function newTile(parent, width, height)
+    local tile = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    tile:SetSize(width, height)
+    tile:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    tile:SetBackdropColor(0.09, 0.07, 0.04, 0.8)
+    tile:SetBackdropBorderColor(0.42, 0.33, 0.15, 0.9)
+    tile.caption = tile:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    tile.caption:SetPoint("TOP", 0, -5)
+    tile.Value = tile:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    tile.Value:SetPoint("BOTTOM", 0, 5)
+    tile:EnableMouse(true)
+    tile:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(1, 0.82, 0.2, 1)
+        if self.onEnterFunc then self:onEnterFunc() else PaperDollStatTooltip(self) end
+    end)
+    tile:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(0.42, 0.33, 0.15, 0.9)
+        GameTooltip:Hide()
+    end)
+    return tile
+end
+
+local function powerName()
+    local _, token = UnitPowerType("player")
+    return token and _G[token] or ""
+end
+
+local function statName(index)
+    return function() return (_G["SPELL_STAT" .. index .. "_NAME"] or ""):sub(1, 3) end
+end
+
+local mainTiles = {
+    { "HEALTH", function() return HEALTH end },
+    { "POWER", powerName },
+    { "MOVESPEED", function() return "Speed" end },
+}
+local attributeTiles = {
+    { "STRENGTH", statName(1) },
+    { "AGILITY", statName(2) },
+    { "STAMINA", statName(3) },
+    { "INTELLECT", statName(4) },
+    { "SPIRIT", statName(5) },
+}
+local TILE_HEIGHT = 36
+local tiles = {}
+
+local function placeTiles(list, top)
+    local width = (WIDTH - GAP * (#list - 1)) / #list
+    for i, entry in ipairs(list) do
+        local tile = newTile(panel, width, TILE_HEIGHT)
+        tile:SetPoint("TOPLEFT", 10 + (i - 1) * (width + GAP), top)
+        tile.update, tile.name = statUpdater(entry[1]), entry[2]
+        tiles[#tiles + 1] = tile
+        if entry[1] == "MOVESPEED" then panel.speed = tile end
+    end
+end
+placeTiles(mainTiles, -10)
+placeTiles(attributeTiles, -10 - TILE_HEIGHT - GAP)
+
+local function refreshTile(tile)
+    if tile.update and fill(tile, tile.update) then tile.caption:SetText(tile.name()) end
+end
+
+-- Mounting changes speed without telling the stats page.
+local sinceSpeed = 0
+panel:SetScript("OnUpdate", function(_, elapsed)
+    sinceSpeed = sinceSpeed + elapsed
+    if sinceSpeed < 0.5 then return end
+    sinceSpeed = 0
+    refreshTile(panel.speed)
+end)
+
+-- Categories --------------------------------------------------------------------
+
+local scroll = CreateFrame("ScrollFrame", nil, panel)
+scroll:SetPoint("TOPLEFT", 10, -10 - 2 * (TILE_HEIGHT + GAP) - 2)
+scroll:SetPoint("BOTTOMRIGHT", -30, 32)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(WIDTH, 1)
+scroll:SetScrollChild(content)
+local bar = CreateFrame("EventFrame", nil, panel, "MinimalScrollBar")
+bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5, -2)
+bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5, 2)
+bar:SetHideIfUnscrollable(true)
+ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+
+local layout
+
+local function newCategory(key, title)
+    local category = { key = key, rows = {} }
+    local header = CreateFrame("Button", nil, content)
+    header:SetSize(WIDTH, HEADER)
+    header.sign = header:CreateTexture(nil, "ARTWORK")
+    header.sign:SetSize(14, 14)
+    header.sign:SetPoint("LEFT", 2, 0)
+    header.title = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    header.title:SetPoint("LEFT", header.sign, "RIGHT", 5, 0)
+    header.title:SetText(title)
+    local line = header:CreateTexture(nil, "BACKGROUND")
+    line:SetColorTexture(0.42, 0.33, 0.15, 0.9)
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", 0, 1)
+    line:SetPoint("BOTTOMRIGHT", 0, 1)
+    local glow = header:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetAllPoints()
+    glow:SetColorTexture(1, 0.82, 0.2, 0.12)
+    header:SetScript("OnClick", function()
+        local folded = ns.db().folded
+        folded[key] = not folded[key] or nil
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        layout()
+    end)
+    category.header = header
+    return category
+end
+
+local categories = {}
+for index, data in ipairs(PAPERDOLL_STATCATEGORIES) do
+    local rows = {}
+    for _, stat in ipairs(data.stats) do
+        local isTile = false
+        for _, list in ipairs({ mainTiles, attributeTiles }) do
+            for _, entry in ipairs(list) do isTile = isTile or entry[1] == stat.stat end
+        end
+        if not isTile and statUpdater(stat.stat) then rows[#rows + 1] = stat end
+    end
+    if (data.unit or "player") == "player" and #rows > 0 then
+        local category = newCategory("category" .. index, data.categoryName)
+        for _, stat in ipairs(rows) do
+            local row = CreateFrame("Frame", nil, content, "CharacterStatFrameTemplate")
+            row:SetSize(WIDTH, ROW)
+            row.Background:ClearAllPoints()
+            row.Background:SetAllPoints()
+            row.stat, row.update = stat, statUpdater(stat.stat)
+            category.rows[#category.rows + 1] = row
+        end
+        categories[#categories + 1] = category
+    end
+end
+
+-- Resistances: one line of five small tiles with Blizzard's icons.
+do
+    local category = newCategory("resistance", STAT_CATEGORY_RESISTANCE or "Resistances")
+    category.strip = CreateFrame("Frame", nil, content)
+    category.strip:SetSize(WIDTH, 48)
+    category.tiles = {}
+    local width = (WIDTH - GAP * 4) / 5
+    for i, school in ipairs({ "Arcane", "Fire", "Frost", "Nature", "Shadow" }) do
+        local tile = newTile(category.strip, width, 44)
+        tile:SetPoint("TOPLEFT", (i - 1) * (width + GAP), -3)
+        local icon = tile:CreateTexture(nil, "ARTWORK")
+        icon:SetAtlas("UI-Character-Info-Resistance-" .. school)
+        icon:SetSize(24, 22)
+        icon:SetPoint("TOP", 0, -3)
+        local class = Enum.Damageclass[school]
+        tile.update = function(frame, unit) return PaperDollFrame_SetResistance(frame, unit, class) end
+        category.tiles[i] = tile
+    end
+    categories[#categories + 1] = category
+end
+
+layout = function()
+    local folded, y = ns.db().folded, 0
+    local function place(frame, height)
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", 0, -y)
+        frame:Show()
+        y = y + height
+    end
+    for _, category in ipairs(categories) do
+        local open = not folded[category.key]
+        local any = category.strip ~= nil
+        for _, row in ipairs(category.rows) do any = any or row.known end
+        category.header:SetShown(any)
+        if any then
+            category.header.sign:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up"
+                or "Interface\\Buttons\\UI-PlusButton-Up")
+            place(category.header, HEADER)
+        end
+        local shown = 0
+        for _, row in ipairs(category.rows) do
+            if open and row.known then
+                shown = shown + 1
+                row.Background:SetShown(shown % 2 == 1)
+                place(row, ROW)
+            else
+                row:Hide()
+            end
+        end
+        if category.strip then
+            if open then place(category.strip, 48) else category.strip:Hide() end
+        end
+        if any then y = y + 4 end
+    end
+    content:SetHeight(math.max(y, 1))
+end
+
+local function refresh()
+    if not panel:IsVisible() then return end
+    for _, tile in ipairs(tiles) do refreshTile(tile) end
+    for _, category in ipairs(categories) do
+        for _, row in ipairs(category.rows) do
+            if row.stat.showFunc and not row.stat.showFunc() then
+                row.known = false
+            else
+                fill(row, row.update, row.stat.hideAt)
+            end
+        end
+        for _, tile in ipairs(category.tiles or {}) do fill(tile, tile.update) end
+    end
+    layout()
+end
+
+-- Switching between this view and Blizzard's ---------------------------------------
+
+local function active()
+    local db = ns.db()
+    return db and db.tiles and not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled())
+end
+
+function ns.applyStats()
+    local on = active() and true or false
+    pane.ScrollBox:SetShown(not on)
+    pane.ScrollBar:SetShown(not on)
+    panel:SetShown(on)
+    refresh()
+end
+
+pane:HookScript("OnShow", ns.applyStats)
+hooksecurefunc(pane, "UpdateStats", refresh)

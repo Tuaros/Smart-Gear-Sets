@@ -1,0 +1,10 @@
+## Interface: 16001, 16002
+## Title: Smart Gear Sets
+## Notes: Hover a gear slot to pick items from your bags, and let your Blizzard Equipment Manager sets swap by situation.
+## Version: 1.2.1
+## IconTexture: Interface\AddOns\SmartGearSets\Icon
+## SavedVariablesPerCharacter: SmartGearSetsDB
+
+Swap.lua
+UI.lua
+Stats.lua
