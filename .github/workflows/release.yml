@@ -1,0 +1,110 @@
+# SmartGearSets - automatic release
+#
+# Runs when a version tag is pushed (v1.2.1, or v1.3.0-beta1 for a beta):
+#   1. checks that the tag matches the version in SmartGearSets.toc
+#   2. builds the zip (files marked export-ignore in .gitattributes are left out)
+#   3. uploads it to CurseForge with the notes from CHANGELOG.md
+#   4. creates a GitHub release with the same zip and notes
+#
+# One-time setup in GitHub -> Settings -> Secrets and variables -> Actions:
+#   Secret   CF_API_TOKEN      CurseForge API token (never commit it)
+#   Variable CF_PROJECT_ID     numeric CurseForge project ID
+#   Variable CF_GAME_VERSIONS  optional, comma separated, default "1.60.1"
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TOC_VERSION=$(grep -m1 '^## Version:' SmartGearSets.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          if [ "$VERSION" != "$TOC_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match SmartGearSets.toc ($TOC_VERSION)"
+            exit 1
+          fi
+          case "$VERSION" in
+            *alpha*) TYPE=alpha ;;
+            *beta*)  TYPE=beta ;;
+            *)       TYPE=release ;;
+          esac
+          {
+            echo "VERSION=$VERSION"
+            echo "TYPE=$TYPE"
+            echo "ZIP=dist/SmartGearSets-$VERSION.zip"
+          } >> "$GITHUB_ENV"
+
+      - name: Build zip
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=SmartGearSets/ -o "$ZIP" HEAD
+          unzip -l "$ZIP"
+
+      - name: Changelog
+        run: |
+          awk -v h="## v$VERSION" '{sub(/\r$/, "")} $0 == h {f=1; next} f && /^## / {exit} f {print}' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section '## v$VERSION'"
+            exit 1
+          fi
+          cat notes.md
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CF_API_KEY }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_PROJECT_ID" ]; then
+            echo "::error::CF_API_TOKEN or CF_PROJECT_ID is not set (Settings -> Secrets and variables -> Actions)"
+            exit 1
+          fi
+          curl -sSf -H "X-Api-Token: $CF_API_TOKEN" "https://wow.curseforge.com/api/game/versions" -o versions.json
+          IDS=$(jq -c --arg names "$CF_GAME_VERSIONS" \
+            '($names | split(",") | map(gsub("^\\s+|\\s+$"; ""))) as $n
+             | [ .[] | select(.name as $x | ($n | index($x)) != null) | .id ] | unique' versions.json)
+          echo "Game versions: $CF_GAME_VERSIONS -> $IDS"
+          if [ "$IDS" = "[]" ]; then
+            echo "::error::No CurseForge game version found for: $CF_GAME_VERSIONS"
+            exit 1
+          fi
+          META=$(jq -n --arg dn "Smart Gear Sets $VERSION" --arg type "$TYPE" --rawfile cl notes.md --argjson gv "$IDS" \
+            '{displayName: $dn, changelog: $cl, changelogType: "markdown", gameVersions: $gv, releaseType: $type}')
+          CODE=$(curl -sS -o response.json -w "%{http_code}" \
+            -H "X-Api-Token: $CF_API_TOKEN" \
+            --form-string "metadata=$META" \
+            -F "file=@$ZIP" \
+            "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file")
+          cat response.json; echo
+          if [ "$CODE" != "200" ]; then
+            echo "::error::CurseForge upload failed (HTTP $CODE)"
+            exit 1
+          fi
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+          else
+            PRE=""; [ "$TYPE" = "release" ] || PRE="--prerelease"
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "Smart Gear Sets $VERSION" --notes-file notes.md $PRE
+          fi

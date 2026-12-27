@@ -47,6 +47,14 @@ If more than one situation applies, the first in this order wins: swimming, moun
 
 Type `/console scriptErrors 1`, repeat what went wrong, and open an issue with the error text and your game version.
 
+## Development
+
+`tools/` holds the tests. It is not part of the released addon.
+
+    for t in run ui stats; do texlua tools/test_$t.lua; done
+
+To release: raise the version in `SmartGearSets.toc`, add a `## vX.Y.Z` section to `CHANGELOG.md`, then push the tag `vX.Y.Z`. The zip goes to CurseForge and GitHub Releases by itself.
+
 ## License
 
 Released under the [MIT License](LICENSE).

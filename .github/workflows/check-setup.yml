@@ -1,0 +1,43 @@
+# Checks the CurseForge token and project ID without uploading anything.
+# Runs when this file changes, or by hand: Actions -> Check CurseForge setup -> Run workflow
+name: Check CurseForge setup
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/check-setup.yml"]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1' }}
+    steps:
+      - name: Token is saved
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CF_API_KEY }}
+        run: test -n "$CF_API_TOKEN" || { echo "::error::Secret CF_API_TOKEN is missing"; exit 1; }
+
+      - name: Project ID is a number
+        if: always()
+        run: |
+          echo "CF_PROJECT_ID=[$CF_PROJECT_ID]"
+          [[ "$CF_PROJECT_ID" =~ ^[0-9]+$ ]] || { echo "::error::Variable CF_PROJECT_ID is missing or not a plain number"; exit 1; }
+          echo "::notice::CF_PROJECT_ID is $CF_PROJECT_ID"
+
+      - name: CurseForge accepts the token
+        if: always()
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CF_API_KEY }}
+        run: |
+          CODE=$(curl -sS -o versions.json -w "%{http_code}" -H "X-Api-Token: $CF_API_TOKEN" "https://wow.curseforge.com/api/game/versions")
+          [ "$CODE" = "200" ] || { echo "::error::CurseForge answered HTTP $CODE"; exit 1; }
+
+      - name: Game version exists
+        run: |
+          jq -e --arg names "$CF_GAME_VERSIONS" '($names | split(",") | map(gsub("^\\s+|\\s+$"; ""))) as $n
+            | [.[] | select(.name as $x | ($n | index($x)) != null)] | length > 0' versions.json
