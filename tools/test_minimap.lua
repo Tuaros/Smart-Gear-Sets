@@ -12,8 +12,7 @@ assert(loadfile("Minimap.lua"))("x",ns) local B,ev=all[1],all[2] ev.s.OnEvent() 
 local d=100*math.cos(math.rad(45)) at(d,d,"round") hook(nil,"Interface/Buttons/WHITE8X8") at(100,100,"mask square") hook(nil,"ui-hud-minimap-frame-generic-mask") at(d,d,"round again")
 function GetMinimapShape() return "SQUARE" end ns.placeMinimapButton() at(100,100,"told square") function GetMinimapShape() return "CORNER-TOPRIGHT" end ns.placeMinimapButton() at(d,d) GetMinimapShape=nil
 db.minimap.shape="square" B.s.OnDragStart(B) cx,cy=300,450 B.s.OnUpdate() at(-100,-25,"left edge") cx,cy=500,900 B.s.OnUpdate() at(0,100,"top") db.minimap.shape="round" cx,cy=100,500 B.s.OnUpdate() at(-100,0) B.s.OnDragStop(B) assert(B.s.OnUpdate==nil)
-local items={} local root root=setmetatable({},{__index=function(_,k) return function(_,l,a,b) items[#items+1]={l,a,b} return root end end}) MenuUtil={CreateContextMenu=function(_,g) g(nil,root) end}
-B.s.OnClick(B) local by={} for _,i in ipairs(items) do if i[1] then by[i[1]]=by[i[1]] or {} table.insert(by[i[1]],i) end end
-for _,i in ipairs(items) do if i[3] then i[2]() i[3]() i[2]() end end assert(db.enabled and db.tiles and not db.outdoorsOnly and not db.askSave and db.minimap.shape=="square" and db.trinkets.shown)
-assert(#by["Don't change anything"]==2 and #by.set4==2) by.set0[1][3]() assert(db.assign.spec1==0 and by.set0[1][2]() and not by["Don't change anything"][1][2]()) by["Don't change anything"][1][3]() assert(db.assign.spec1==nil and by["Don't change anything"][1][2]())
+local items={} local root=setmetatable({},{__index=function(_,k) return function(_,l,a,b) items[l]={a,b} end end}) MenuUtil={CreateContextMenu=function(_,g) g(nil,root) end}
+local opened=0 ns.openSettings=function() opened=opened+1 end ns.refreshSettings=function() end
+B.s.OnClick(B,"LeftButton") assert(opened==1 and not next(items)) B.s.OnClick(B,"RightButton") assert(opened==1) items["Settings"][1]() assert(opened==2) items["Swap sets automatically"][2]() assert(db.enabled)
 ns.toggleMinimapButton() assert(B.sh==false) print("MINIMAP OK")

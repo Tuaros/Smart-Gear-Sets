@@ -16,6 +16,9 @@ Swap weapons from a button on your screen, even in combat. A second button for s
 **Sets for your talents**
 Choose a set for each talent spec and it goes on when you switch. Or leave a spec on "Don't change anything".
 
+**Keys for your sets**
+Give each set its own key. Pressed in combat, the set goes on when the fight ends.
+
 **Set and trinket buttons**
 All your sets one click away. A set picked in combat goes on when the fight ends. Optional trinket buttons show cooldowns and swap trinkets too.
 
@@ -25,8 +28,8 @@ Replace a piece and the addon offers to save it to your set. If something is mis
 **Stats as tiles**
 Health, mana, speed and attributes are always in view. The other stats sit in categories you can fold. Click Spell Damage to give schools such as Holy or Fire their own row.
 
-**Minimap button**
-All settings in one small menu. The button follows the edge of round and square minimaps.
+**Settings window**
+Everything in one place, opened from the minimap button. The button follows the edge of round and square minimaps.
 
 ## Quick start
 
@@ -43,7 +46,7 @@ All settings in one small menu. The button follows the edge of round and square 
 
 ## Commands
 
-- `/sgs` shows your current settings
+- `/sgs` opens the settings
 - `/sgs auto` turns automatic sets on or off
 - `/sgs hover` turns the item list on gear slots on or off
 - `/sgs stats` switches between the tiles and Blizzard's stats page

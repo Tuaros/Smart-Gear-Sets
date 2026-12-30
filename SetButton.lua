@@ -34,6 +34,8 @@ sets:addLauncher("Set", {
     end,
     tooltip = function(entry)
         GameTooltip:SetEquipmentSet(entry.id)
+        local key = ns.keyText(ns.keyOf(entry.id))
+        if key then GameTooltip:AddLine("Key: " .. key, 1, 1, 1) end
         for _, item in ipairs(ns.missingItems(entry.id)) do
             GameTooltip:AddLine("Missing: " .. item, 1, 0.3, 0.3)
         end

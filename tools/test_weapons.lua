@@ -42,7 +42,7 @@ ns.resetPositions() assert(not db.weapons.position) fits[17]={} worn[17]=nil fir
 db.sets={shown=true} db.trinkets={shown=true,hidden={}} db.state={lastSet=2} local wornSet=2
 C_EquipmentSet={GetEquipmentSetIDs=function() return {0,2} end,GetEquipmentSetInfo=function(id) return ({[0]="Tank",[2]="Heal"})[id],900+id,id,id==wornSet end}
 ns.setInfo=function(id) local a,_,_,b=C_EquipmentSet.GetEquipmentSetInfo(id) return a,b end ns.missingItems=function() return {"[x]"} end
-local queue={} ns.queueItem=function(s,i) queue[s]=i ns.onQueueChanged() end ns.queuedItem=function(s) return queue[s] end
+ns.keyOf=function() return "F5" end ns.keyText=function(k) return k end local queue={} ns.queueItem=function(s,i) queue[s]=i ns.onQueueChanged() end ns.queuedItem=function(s) return queue[s] end
 fits[13]={40,41} fits[14]={40,41} worn[13]=40 worn[14]=41 function GetInventoryItemCooldown() return 5,120 end
 assert(loadfile("SetButton.lua"))("x",ns) assert(loadfile("Trinkets.lua"))("x",ns) fire("PLAYER_LOGIN")
 local function of(l) local r={} for _,f in ipairs(all) do if f.t=="SecureActionButtonTemplate" and f.sh and f.entry and l(f) then r[#r+1]=f end end return r end

@@ -59,6 +59,7 @@ function UnitClass() return "Paladin","PALADIN" end
 local ns={}
 local plainUse=C_EquipmentSet.UseEquipmentSet
 local function load() C_EquipmentSet.UseEquipmentSet=plainUse assert(loadfile("Swap.lua"))("SmartGearSets",ns); fire("ADDON_LOADED","SmartGearSets"); fire("PLAYER_ENTERING_WORLD"); run(3) end
+ns.applyKeys=function() end
 local n=0
 local function show() local s="" for k=1,19 do s=s..k.."="..tostring(W[k]).." " end return s end
 local function eq(want,label) n=n+1 for k=1,19 do if W[k]~=want[k] then error(label..": slot "..k.." want "..tostring(want[k]).."\n"..show().."\n"..table.concat(out,"\n"),2) end end end
@@ -90,10 +91,10 @@ cur=nil; mount(false) run(4) eq(tank,"manual piece")
 -- manual full set while in city sticks
 env.rest=true run(5) C_EquipmentSet.UseEquipmentSet(0) run(3) eq(tank,"manual set stays in city") env.rest=false run(4) eq(tank,"and after city")
 -- reload while mounted
-mount(true) run(4) timers={} ns={} load() eq(mounted,"reload mounted") mount(false) run(4) eq(tank,"restore after reload")
+mount(true) run(4) timers={} ns={applyKeys=function() end} load() eq(mounted,"reload mounted") mount(false) run(4) eq(tank,"restore after reload")
 -- logout mid swap
 mount(true) run(0.32) timers={} for k,v in pairs(mounted) do if W[k]~=v then for i=1,SIZE do if B[i]==v then cur={B,i} place(k) end end end end
-env.mounted=false ns={} load() run(5) eq(tank,"reload mid swap")
+env.mounted=false ns={applyKeys=function() end} load() run(5) eq(tank,"reload mid swap")
 -- empty slot restored
 W[14]=nil B[SIZE]="trB" mount(true) run(4) mount(false) run(4) assert(W[14]==nil,"empty slot") W[14]="trB" B[SIZE]=nil
 -- missing item: warns once, no loop
@@ -115,7 +116,7 @@ local heal=copy(tank) heal[1]="hhelm" heal[10]="hgloves"
 reset() ns.toggle(2,"city") run(3) env.rest=true run(1.05) while uses==0 do run(0.05) end
 reset() ns.toggle(1,"mount") run(1) uses=0 env.mounted=true fire("PLAYER_MOUNT_DISPLAY_CHANGED") while uses==0 do run(0.02) end regen(true) run(6) eq(tank,"swap interrupted") regen(false) run(4) eq(mounted,"swap finished after combat") mount(false) run(5) eq(tank,"and undone")
 -- deleting the last set clears its situation
-reset() ns.toggle(2,"city") sets={} fire("EQUIPMENT_SETS_CHANGED") run(3) assert(ns.db().assign.city==nil,"last set deleted")
+reset() ns.toggle(2,"city") ns.db().keys={[2]="F5"} sets={} fire("EQUIPMENT_SETS_CHANGED") run(3) assert(ns.db().assign.city==nil and not ns.db().keys[2],"last set deleted")
 -- mounted straight from the city set: every slot changes once
 reset() ns.toggle(2,"city") ns.toggle(1,"mount") env.rest=true run(5) eq(city,"city") local moves=0 local pick=C_Container.PickupContainerItem C_Container.PickupContainerItem=function(...) moves=moves+1 return pick(...) end
 sets[1].items[1]="fins" mount(true) run(5) local mc=copy(mounted) mc[1]="fins" eq(mc,"city to mount") for i=1,SIZE do assert(B[i]~=nil or true) end mount(false) run(5) eq(city,"back in city") env.rest=false run(5) eq(tank,"left city") C_Container.PickupContainerItem=pick

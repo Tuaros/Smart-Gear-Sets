@@ -146,7 +146,7 @@ local function openMenu(button)
             if ownerName then label = label .. " |cff999999(now " .. ownerName .. ")|r" end
             root:CreateCheckbox(label,
                 function() return ns.db().assign[s.key] == id end,
-                function() ns.toggle(id, s.key) refreshAll() end)
+                function() ns.toggle(id, s.key) refreshAll() ns.refreshSettings() end)
         end
         for _, s in ipairs(ns.situations) do addChoice(s) end
         if ns.hasDualSpec() then
@@ -156,9 +156,9 @@ local function openMenu(button)
         root:CreateDivider()
         root:CreateRadio("Manual only",
             function() return #ns.situationsOf(id) == 0 end,
-            function() ns.manualOnly(id) refreshAll() end)
+            function() ns.manualOnly(id) refreshAll() ns.refreshSettings() end)
         root:CreateDivider()
-        ns.addSettings(root:CreateButton("Settings"))
+        root:CreateButton("Settings and keys", function() ns.openSettings() end)
     end)
 end
 
@@ -228,6 +228,10 @@ SLASH_SMARTGEARSETS2 = "/smartgearsets"
 SlashCmdList.SMARTGEARSETS = function(text)
     local db = ns.db()
     local command = (text or ""):lower():match("^%s*(%S*)")
+    if command == "" then
+        ns.openSettings()
+        return
+    end
     if command == "auto" then
         db.enabled = not db.enabled
         ns.schedule()
@@ -241,6 +245,7 @@ SlashCmdList.SMARTGEARSETS = function(text)
     elseif command == "minimap" then
         ns.toggleMinimapButton()
     end
+    ns.refreshSettings()
     local function state(name, on) return name .. (on and " |cff33ff33ON|r" or " |cffff5555OFF|r") end
     ns.say(table.concat({ state("auto", db.enabled), state("hover", db.hover), state("stats", db.tiles),
         state("weapons", db.weapons.shown), state("sets", db.sets.shown), state("trinkets", db.trinkets.shown),

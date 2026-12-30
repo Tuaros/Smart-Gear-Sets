@@ -192,13 +192,20 @@ local function schoolLabel(school)
     return ("|TInterface\\PaperDollInfoFrame\\SpellSchoolIcon%d:12|t %s"):format(school, schoolName(school))
 end
 
-function ns.addSchools(root)
+ns.schools, ns.schoolLabel = SCHOOLS, schoolLabel
+
+function ns.toggleSchool(school)
+    ns.db().schools[school] = not ns.db().schools[school] or nil
+    ns.refreshStats()
+end
+
+local function addSchools(root)
     for _, school in ipairs(SCHOOLS) do
         root:CreateCheckbox(schoolLabel(school),
             function() return ns.db().schools[school] end,
             function()
-                ns.db().schools[school] = not ns.db().schools[school] or nil
-                ns.refreshStats()
+                ns.toggleSchool(school)
+                ns.refreshSettings()
             end)
     end
 end
@@ -207,7 +214,7 @@ local function openSchools(row)
     GameTooltip:Hide()
     MenuUtil.CreateContextMenu(row, function(_, root)
         root:CreateTitle("Spell damage to show")
-        ns.addSchools(root)
+        addSchools(root)
     end)
 end
 

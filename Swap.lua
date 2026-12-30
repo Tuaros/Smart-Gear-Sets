@@ -531,6 +531,9 @@ local function dropDeletedSets()
     for key, id in pairs(db.assign) do
         if not setInfo(id) then db.assign[key] = nil end
     end
+    for id in pairs(db.keys) do
+        if not setInfo(id) then db.keys[id] = nil end
+    end
     if db.state.lastSet and not setInfo(db.state.lastSet) then db.state.lastSet = nil end
 end
 
@@ -560,6 +563,7 @@ function handlers.ADDON_LOADED(name)
     db.trinkets.hidden = db.trinkets.hidden or {}
     db.minimap = db.minimap or { shown = true, angle = 200, shape = "auto" }
     db.assign = db.assign or {}
+    db.keys = db.keys or {}
     db.state = db.state or {}
     loading = true
 end
@@ -599,7 +603,10 @@ function handlers.EQUIPMENT_SETS_CHANGED()
         dropDeletedSets()
     else
         -- Either the last set is gone or the list is not loaded yet: look again.
-        C_Timer.After(1, dropDeletedSets)
+        C_Timer.After(1, function()
+            dropDeletedSets()
+            ns.applyKeys()
+        end)
     end
     schedule()
 end

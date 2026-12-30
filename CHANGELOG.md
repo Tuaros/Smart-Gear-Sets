@@ -1,9 +1,11 @@
 # Changelog
 
-## v1.6.0
+## v1.7.0
 
 New
 
+- Settings window with everything in one place. Open it from the minimap button or with /sgs
+- Keys for your sets. Press one in combat and the set goes on when the fight ends
 - Choose a set for each talent spec. It goes on when you switch, or choose "Don't change anything"
 - Pick a set in combat and it goes on when the fight ends
 - Set button on the screen: all your sets one click away

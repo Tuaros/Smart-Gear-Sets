@@ -85,8 +85,8 @@ function Group:addLauncher(name, launcher)
 
     button:SetScript("OnDragStart", function() self:startMoving() end)
     button:SetScript("OnDragStop", function() self:stopMoving() end)
-    button:HookScript("OnMouseUp", function(owner, mouseButton)
-        if mouseButton == "RightButton" then ns.openSettings(owner) end
+    button:HookScript("OnMouseUp", function(_, mouseButton)
+        if mouseButton == "RightButton" then ns.openSettings() end
     end)
     list:HookScript("OnShow", function() self:updateChoosing() end)
     list:HookScript("OnHide", function() self:updateChoosing() end)

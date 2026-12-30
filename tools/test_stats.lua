@@ -16,7 +16,7 @@ PAPERDOLL_STATCATEGORIES={{categoryName="General",unit="player",stats={{stat="HE
  {categoryName="Weapons",unit="player",stats={{stat="MH"},{stat="OH",hideAt=0}}},{categoryName="Def",unit="player",stats={{stat="BLOCK",hideAt=0,showFunc=function() return shield end},{stat="ARMOR"}}},{categoryName="Mod",unit="player",stats={{stat="SPELLPOWER",hideAt=0}}},{categoryName="Pet",unit="pet",stats={{stat="ARMOR"}}}}
 local hook function hooksecurefunc(_,_,f) hook=f end val.OH=0
 val.SPELLPOWER=0 HIGHLIGHT_FONT_COLOR_CODE,FONT_COLOR_CODE_CLOSE="","" DAMAGE_SCHOOL2="Holy" function BreakUpLargeNumbers(x) return tostring(x) end function GetSpellBonusDamage(s) if secret then error("s") end return 360+s end
-local db={tiles=true,folded={},schools={}} local ns={db=function() return db end}
+local db={tiles=true,folded={},schools={}} local ns={db=function() return db end,refreshSettings=function() end}
 assert(loadfile("Stats.lua"))("x",ns)
 local content for _,f in ipairs(all) do if f.h then content=f end end
 CharacterStatsPaneScrollBox.s.OnShow() local content for _,f in ipairs(all) do if f.h and not f.t then content=f end end

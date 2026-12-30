@@ -14,7 +14,8 @@ Small upgrades for the character window in **World of Warcraft: Forever**. It wo
 - **Sets after combat.** Pick a set in a fight and it goes on when the fight ends.
 - **Buttons on the screen.** Weapons and off hand (also in combat), all your sets, and your trinkets with their cooldown.
 - **Keeps sets up to date.** Replace a piece and the addon offers to save it. It also names items that are missing from a set.
-- **Minimap button.** Opens the settings. It follows the edge of round and square minimaps.
+- **Keys for sets.** Give each set its own key.
+- **Minimap button.** Opens the settings window. It follows the edge of round and square minimaps.
 
 ## Install
 
@@ -31,22 +32,26 @@ Small upgrades for the character window in **World of Warcraft: Forever**. It wo
 
 If more than one situation applies, the first in this order wins: swimming, mounted, battleground / arena, raid, dungeon, city / inn.
 
+## Settings and keys
+
+Click the minimap button or type `/sgs` to open the settings. On the **Sets** page you choose when each set goes on, and a key for it: click the key button and press the key. Right-click the button to remove it.
+
 ## Buttons on the screen
 
-- **Turn them on or off:** minimap button, then **Buttons on the screen**. Trinkets are off by default.
+- **Turn them on or off:** open the settings, page **Buttons**. Trinkets are off by default.
 - **Move them:** open the game's Edit Mode and drag the first button of a group.
 - **Choose what is shown:** point at a weapon or trinket button, hold **Shift**, and click an item to show or hide it.
 - **Trinkets:** click a button to use the trinket, point at it to swap it.
 
 ## Sets for your talents
 
-Minimap button, then **Set for each talent spec**. This needs the second talent spec to be unlocked. Your situations still work on top: a city set, for example, stays on while your spec's set waits underneath.
+Open the settings, page **Sets**. This needs the second talent spec to be unlocked. Your situations still work on top: a city set, for example, stays on while your spec's set waits underneath.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/sgs` | Show the current settings |
+| `/sgs` | Open the settings |
 | `/sgs auto` | Turn automatic swapping on or off |
 | `/sgs hover` | Turn the hover list on or off |
 | `/sgs stats` | Switch between the tiles and Blizzard's stats page |
@@ -72,7 +77,7 @@ Type `/console scriptErrors 1`, repeat what went wrong, and open an issue with t
 
 `tools/` holds the tests. It is not part of the released addon.
 
-    for t in run ui stats weapons minimap; do texlua tools/test_$t.lua; done
+    for t in run ui stats weapons minimap settings; do texlua tools/test_$t.lua; done
 
 To release: raise the version in `SmartGearSets.toc`, add a `## vX.Y.Z` section to `CHANGELOG.md`, then push the tag `vX.Y.Z`. The zip goes to CurseForge and GitHub Releases by itself.
 
