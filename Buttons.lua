@@ -25,6 +25,14 @@ local function dress(button)
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 end
 
+local allLaunchers = {}
+
+local function knowOther(launcher, list)
+    launcher.others = launcher.others + 1
+    SecureHandlerSetFrameRef(launcher.button, "other" .. launcher.others, list)
+    launcher.button:SetAttribute("others", launcher.others)
+end
+
 -- options: key (its settings), label, x and y (where it starts), choosable (Shift
 -- picks what the list shows)
 function ns.newGroup(options)
@@ -57,7 +65,19 @@ function Group:addLauncher(name, launcher)
     button:Hide()
     dress(button)
     SecureHandlerSetFrameRef(button, "list", list)
+    -- Every button knows the lists of all the others, so that only one is open.
+    allLaunchers[#allLaunchers + 1] = { button = button, list = list, others = 0 }
+    local mine = allLaunchers[#allLaunchers]
+    for i = 1, #allLaunchers - 1 do
+        knowOther(allLaunchers[i], list)
+        knowOther(mine, allLaunchers[i].list)
+    end
     button:SetAttribute("_onenter", [[
+        -- A list stays open for a moment after the mouse leaves. Going to the next
+        -- button must not show both on top of each other.
+        for i = 1, self:GetAttribute("others") or 0 do
+            self:GetFrameRef("other" .. i):Hide()
+        end
         local list = self:GetFrameRef("list")
         if (self:GetAttribute("choices") or 0) > 0 and not self:GetAttribute("editing") then
             list:Show()

@@ -7,7 +7,7 @@ local function frame(secure) local raw={at={},s={},sh=true} local m={}
  function m:CreateTexture() local t=frame(false) function t:SetTexture(x) self.tex=x end return t end
  return setmetatable(raw,{__index=function(_,k) if m[k] then if secure and prot[k] then return function(...) assert(not combat,"BLOCKED "..k) return m[k](...) end end return m[k] end if type(k)=="string" and k:match("^[A-Z]") then return function() end end end}) end
 local all={} function CreateFrame(_,n,_,t) local f=frame(t~=nil) f.t=t all[#all+1]=f if n then _G[n]=f end return f end
-UIParent=frame(false) GameTooltip=frame(false) function InCombatLockdown() return combat end function SecureHandlerSetFrameRef() end
+UIParent=frame(false) GameTooltip=frame(false) function InCombatLockdown() return combat end function SecureHandlerSetFrameRef(b,k,f) b.refs=b.refs or {} b.refs[k]=f end
 local worn={[16]=10,[17]=20} local bags={11,12,21,30} local fits={[16]={10,11,12},[17]={20,21,12},[18]={30}} bags.bank=99
 function GetInventoryItemsForSlot(s,t) local n=0 for _,id in ipairs(fits[s]) do n=n+1 t[s*100+n]=id end if s==16 then t[9999]=99 end end
 function EquipmentManager_GetLocationData(l) return {isBank=l==9999} end function GetInventoryItemID(_,s) return worn[s] end function GetInventoryItemTexture(_,s) return worn[s] and "tex"..worn[s] end
@@ -58,4 +58,9 @@ cb["EditMode.Enter"]() assert(T1.at.macrotext1=="" and S.at.editing) cb["EditMod
 local function shownIcon() local r for _,f in ipairs(all) do if f.icon and not f.entry and f.s.OnShow and not f.t and f.sh and f.icon.tex and f.icon.tex>=900 then r=f.icon.tex end end return r end
 assert(not shownIcon()) combat=true pend=0 ns.onSetChanged() assert(shownIcon()==900) pend=2 ns.onSetChanged() assert(shownIcon()==902) pend=nil ns.onSetChanged() assert(not shownIcon()) combat=false
 S.s.OnDragStart() assert(not db.sets.position) cb["EditMode.Enter"]() S.s.OnDragStart() S.s.OnDragStop() assert(db.sets.position and not db.trinkets.position) cb["EditMode.Exit"]()
-ns.toggleGroup("trinkets") assert(not T1.sh and S.sh and M.sh) print("SETS AND TRINKETS OK")
+ns.toggleGroup("trinkets") assert(not T1.sh and S.sh and M.sh)
+-- run the real secure snippet: entering one button closes every other list, also in combat
+local names={"Weapon","OffHand","Set","Trinket1","Trinket2"} local L={} for _,n in ipairs(names) do L[n]=_G["SmartGearSets"..n.."List"] end
+local function enter(n) local b=_G["SmartGearSets"..n.."Button"] local function wrap(f) return {Show=function() f.sh=true end,Hide=function() f.sh=false end,RegisterAutoHide=function() end,AddToAutoHide=function() end} end
+ local env={self={GetFrameRef=function(_,k) return wrap(assert(b.refs[k],k)) end,GetAttribute=function(_,k) return b.at[k] end}} assert(load(b.at._onenter,"snippet","t",env))() end
+combat=true for _,n in ipairs(names) do for _,l in pairs(L) do l.sh=true end enter(n) for m,l in pairs(L) do assert(l.sh==(m==n),n.." "..m) end end combat=false print("SETS AND TRINKETS OK")
