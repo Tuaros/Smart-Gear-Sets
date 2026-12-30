@@ -21,6 +21,13 @@ local launcher = sets:addLauncher("Set", {
     setup = function(choice, entry)
         choice:SetAttribute("type", "equipmentset")
         choice:SetAttribute("equipmentset", entry.name)
+        if not choice.key then
+            choice.key = choice:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            choice.key:SetPoint("TOPRIGHT", -1, -2)
+            choice.key:SetPoint("TOPLEFT", 1, -2) -- both sides: a long key is cut off, not spilled
+            choice.key:SetJustifyH("RIGHT")
+            choice.key:SetWordWrap(false)
+        end
     end,
     isWorn = function(entry)
         local _, isEquipped = ns.setInfo(entry.id)
@@ -47,6 +54,9 @@ local launcher = sets:addLauncher("Set", {
     end,
     -- The set that is on its way, in the corner.
     onLook = function(self)
+        for _, choice in ipairs(self.choices) do
+            if choice.id ~= nil then choice.key:SetText(ns.shortKeyText(ns.keyOf(choice.id)) or "") end
+        end
         local id = ns.pendingSet()
         local name, icon
         if id ~= nil then name, icon = Sets.GetEquipmentSetInfo(id) end

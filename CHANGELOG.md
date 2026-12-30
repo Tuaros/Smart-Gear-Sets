@@ -1,12 +1,12 @@
 # Changelog
 
-## v1.7.2
+## v1.7.3
 
 New
 
 - The set button shows a small pulsing icon of the set that is waiting for the end of combat or going on
 - Settings window with everything in one place. Open it from the minimap button or with /sgs
-- Keys for your sets. Press one in combat and the set goes on when the fight ends
+- Keys for your sets, shown on the set icons. Press one in combat and the set goes on when the fight ends
 - Choose a set for each talent spec. It goes on when you switch, or choose "Don't change anything"
 - Pick a set in combat and it goes on when the fight ends
 - Set button on the screen: all your sets one click away

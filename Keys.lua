@@ -35,6 +35,7 @@ function ns.applyKeys()
             SetOverrideBindingClick(owner, true, key, button:GetName())
         end
     end
+    if ns.onSetChanged then ns.onSetChanged() end
 end
 
 -- key nil removes it. A key already used by another set moves over.
@@ -53,6 +54,26 @@ end
 
 function ns.keyText(key)
     return key and (GetBindingText and GetBindingText(key) or key)
+end
+
+-- Short enough for the corner of an icon, the way action bars write it: s-N* for
+-- Shift and the star on the number pad.
+local SHORT = {
+    NUMPADMULTIPLY = "N*", NUMPADDIVIDE = "N/", NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADDECIMAL = "N.",
+    MOUSEWHEELUP = "WU", MOUSEWHEELDOWN = "WD", PAGEUP = "PU", PAGEDOWN = "PD", INSERT = "Ins", DELETE = "Del",
+    HOME = "Hm", END = "End", SPACE = "Sp", BACKSPACE = "BS", CAPSLOCK = "Cap", TAB = "Tab", ENTER = "Ent",
+    UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt",
+}
+
+function ns.shortKeyText(key)
+    if not key then return nil end
+    local modifiers, rest = "", key
+    for _, modifier in ipairs({ "ALT", "CTRL", "SHIFT", "META" }) do
+        local without, found = rest:gsub("^" .. modifier .. "%-", "")
+        if found > 0 then modifiers, rest = modifiers .. modifier:sub(1, 1):lower() .. "-", without end
+    end
+    rest = SHORT[rest] or rest:gsub("^NUMPAD(%d)$", "N%1"):gsub("^BUTTON(%d+)$", "M%1")
+    return modifiers .. rest
 end
 
 -- What the key does in the game when no set uses it, or nil.

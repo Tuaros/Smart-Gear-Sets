@@ -21,6 +21,7 @@ local said={} local ns={db=function() return db end,say=function(x) said[#said+1
  toggle=function(id,k) db.assign[k]=db.assign[k]~=id and id or nil end,assign=function(k,v) db.assign[k]=v end,toggleHover=function() db.hover=not db.hover end,toggleMinimapButton=function() db.minimap.shown=not db.minimap.shown end}
 for _,k in ipairs{"schedule","applyStats","placeMinimapButton","resetPositions","refreshSetRows"} do ns[k]=function() end end
 assert(loadfile("Keys.lua"))("x",ns) local keys=all[1] assert(loadfile("Settings.lua"))("x",ns) assert(category=="Smart Gear Sets") ns.refreshSettings() keys.s.OnEvent(nil,"PLAYER_LOGIN")
+for k,v in pairs{["SHIFT-NUMPADMULTIPLY"]="s-N*",["ALT-CTRL-SHIFT-F5"]="a-c-s-F5",["CTRL-BUTTON4"]="c-M4",NUMPAD7="N7",["SHIFT-NUMPADMINUS"]="s-N-",["-"]="-",["SHIFT--"]="s--",Q="Q"} do assert(ns.shortKeyText(k)==v,k.." "..tostring(ns.shortKeyText(k))) end assert(ns.shortKeyText(nil)==nil)
 ns.openSettings() local W=named.SmartGearSetsSettings assert(W.sh and W.tab==1 and W.pages[1].sh and not W.pages[2].sh)
 -- every checkbox shows and changes its setting
 local checks={} for _,f in ipairs(all) do if f.t=="UICheckButtonTemplate" then checks[#checks+1]=f end end assert(#checks==15,#checks) local before={} for i,c in ipairs(checks) do before[i]=c.c c.s.OnClick(c) assert(c.c==not before[i],"check "..i) c.s.OnClick(c) assert(c.c==before[i]) end

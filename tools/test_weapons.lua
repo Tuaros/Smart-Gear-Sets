@@ -3,7 +3,7 @@ local combat=false local prot={SetAttribute=1,Show=1,Hide=1,SetShown=1,SetPoint=
 local function frame(secure) local raw={at={},s={},sh=true} local m={}
  function m:SetAttribute(k,v) self.at[k]=v end function m:GetAttribute(k) return self.at[k] end function m:Show() self.sh=true end function m:Hide() self.sh=false end function m:SetShown(v) assert(type(v)=="boolean") self.sh=v end function m:IsShown() return self.sh end
  function m:SetScript(k,f) self.s[k]=f end m.HookScript=m.SetScript function m:CreateFontString() return self:CreateTexture() end function m:GetCenter() return 100,self.cy or 100 end function m:GetTop() return (self.cy or 100)+18 end function m:GetEffectiveScale() return 1 end function m:GetHeight() return 1000 end
- function m:SetPoint(...) self.pt={...} end function m:GetPoint() return "CENTER",nil,"CENTER",5,6 end function m:GetFrameLevel() return 1 end function m:CreateAnimationGroup() local g=frame(false) function g:CreateAnimation() return frame(false) end return g end function m:SetCooldown(a,b) self.cd={a,b} end function m:SetSize(w,h) self.w,self.h=w,h end
+ function m:SetPoint(...) self.pt={...} end function m:GetPoint() return "CENTER",nil,"CENTER",5,6 end function m:GetFrameLevel() return 1 end function m:CreateAnimationGroup() local g=frame(false) function g:CreateAnimation() return frame(false) end return g end function m:SetText(x) self.txt=x end function m:SetCooldown(a,b) self.cd={a,b} end function m:SetSize(w,h) self.w,self.h=w,h end
  function m:CreateTexture() local t=frame(false) function t:SetTexture(x) self.tex=x end return t end
  return setmetatable(raw,{__index=function(_,k) if m[k] then if secure and prot[k] then return function(...) assert(not combat,"BLOCKED "..k) return m[k](...) end end return m[k] end if type(k)=="string" and k:match("^[A-Z]") then return function() end end end}) end
 local all={} function CreateFrame(_,n,_,t) local f=frame(t~=nil) f.t=t all[#all+1]=f if n then _G[n]=f end return f end
@@ -45,13 +45,13 @@ ns.resetPositions() assert(not db.weapons.position) fits[17]={} worn[17]=nil fir
 db.sets={shown=true} db.trinkets={shown=true,hidden={}} db.state={lastSet=2} local wornSet=2
 C_EquipmentSet={GetEquipmentSetIDs=function() return {0,2} end,GetEquipmentSetInfo=function(id) return ({[0]="Tank",[2]="Heal"})[id],900+id,id,id==wornSet end}
 ns.setInfo=function(id) local a,_,_,b=C_EquipmentSet.GetEquipmentSetInfo(id) return a,b end ns.missingItems=function() return {"[x]"} end
-ns.keyOf=function() return "F5" end ns.keyText=function(k) return k end local pend ns.pendingSet=function() return pend end local queue={} ns.queueItem=function(s,i) queue[s]=i ns.onQueueChanged() end ns.queuedItem=function(s) return queue[s] end
+ns.keyOf=function(id) return id==0 and "F5" or nil end ns.shortKeyText=function(k) return k end ns.keyText=function(k) return k end local pend ns.pendingSet=function() return pend end local queue={} ns.queueItem=function(s,i) queue[s]=i ns.onQueueChanged() end ns.queuedItem=function(s) return queue[s] end
 fits[13]={40,41} fits[14]={40,41} worn[13]=40 worn[14]=41 function GetInventoryItemCooldown() return 5,120 end
 assert(loadfile("SetButton.lua"))("x",ns) assert(loadfile("Trinkets.lua"))("x",ns) fire("PLAYER_LOGIN")
 local function of(l) local r={} for _,f in ipairs(all) do if f.t=="SecureActionButtonTemplate" and f.sh and f.entry and l(f) then r[#r+1]=f end end return r end
 local S,T1=SmartGearSetsSetButton,SmartGearSetsTrinket1Button local sb=of(function(f) return f.entry.name end)
 assert(#sb==2 and sb[1].at.type=="equipmentset" and sb[1].at.equipmentset=="Tank" and sb[2].worn.sh and not sb[1].worn.sh and S.icon.tex==902 and S.at.choices==2)
-sb[1].s.OnEnter(sb[1]) sb[1].s.PostClick(sb[1]) assert(#of(function(f) return f.entry.name end)==2)
+assert(sb[1].key.txt=="F5" and sb[2].key.txt=="") sb[1].s.OnEnter(sb[1]) sb[1].s.PostClick(sb[1]) assert(#of(function(f) return f.entry.name end)==2)
 local tb=of(function(f) return f.entry.slot==13 end) assert(#tb==2 and tb[2].at.macrotext=="/equipslot [nocombat] 13 item:41" and T1.at.macrotext1=="/use 13" and T1.at.type1=="macro")
 tb[2].s.PostClick(tb[2]) assert(not queue[13],"out of combat the game equips it") combat=true tb[2].s.PostClick(tb[2]) assert(queue[13]==41) wornSet=0 fire("EQUIPMENT_SETS_CHANGED") assert(sb[1].worn.sh) combat=false queue={} fire("PLAYER_REGEN_ENABLED")
 cb["EditMode.Enter"]() assert(T1.at.macrotext1=="" and S.at.editing) cb["EditMode.Exit"]() assert(T1.at.macrotext1=="/use 13")
