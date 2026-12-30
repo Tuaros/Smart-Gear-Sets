@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.6.0
+
+New
+
+- Choose a set for each talent spec. It goes on when you switch, or choose "Don't change anything"
+- Pick a set in combat and it goes on when the fight ends
+- Set button on the screen: all your sets one click away
+- Trinket buttons (off by default): use your trinkets, see their cooldown and swap them. One picked in combat goes on afterwards
+- When you replace a piece of your set, the addon offers to save the new one. Weapons and trinkets never ask
+- Missing items are now named, in chat and in the tooltips
+- Mount and swim sets stay off in dungeons, raids and battlegrounds. You can turn this off in the settings
+
+Fixed
+
+- A set interrupted by the start of a fight is now finished afterwards
+- Deleting your last set no longer passes its situation on to the next new set
+- Short stat names are no longer broken in languages such as German and Russian
+- Going straight from one automatic set to another changes each slot only once
+
 ## v1.5.1
 
 First public release.

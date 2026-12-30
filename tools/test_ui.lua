@@ -22,10 +22,10 @@ EQUIPMENTFLYOUT_PLACEINBAGS_LOCATION=99 PaperDollItemsFrame={flyoutSettings={pos
 local head,feet,mh=slot("Head",1),slot("Feet",8),slot("MainHand",16)
 local hook function hooksecurefunc(_,f) hook=f end
 local menu MenuUtil={CreateContextMenu=function(_,g) menu={} local r=setmetatable({},{__index=function(_,k) return function(_,l,s,t) menu[#menu+1]={k,l,s,t} end end}) g(nil,r) end}
-local db={weapons={shown=true,hidden={}},assign={mount=0},enabled=true,hover=true} local names={[0]="Tank",[1]="Mounted"}
+local db={weapons={shown=true,hidden={}},sets={shown=true},trinkets={shown=false},minimap={shown=true},assign={mount=0},enabled=true,hover=true} local names={[0]="Tank",[1]="Mounted"}
 local ns={say=print,schedule=function() end,db=function() return db end,setInfo=function(i) return i and names[i] end,
  situations={{key="mount",label="Mounted",icon="M"},{key="city",label="City",icon="C"}}}
-ns.addSettings=function() end ns.situationsOf=function(id) local r={} for _,s in ipairs(ns.situations) do if db.assign[s.key]==id then r[#r+1]=s end end return r end
+ns.hasDualSpec=function() return true end ns.missingItems=function() return {"[x]"} end ns.specs={{key="spec1",label="Talents: Primary",icon="S"}} ns.addSettings=function() end ns.situationsOf=function(id) local r={} for _,s in ipairs(ns.situations) do if db.assign[s.key]==id then r[#r+1]=s end end return r end
 ns.toggle=function(id,k) db.assign[k]=db.assign[k]~=id and id or nil end ns.manualOnly=function(id) for k,v in pairs(db.assign) do if v==id then db.assign[k]=nil end end end
 assert(loadfile("UI.lua"))("SmartGearSets",ns)
 local w=made[1] local function tick(n) for i=1,n do if w.shown then w.scripts.OnUpdate(w,0.1) end end end
@@ -35,7 +35,7 @@ feet.scripts.OnEnter(feet) assert(not fl.shown,"no choices") pane.shown=true pan
 mh.scripts.OnEnter(mh) head.scripts.OnEnter(head) assert(fl.button==head and not mh.popoutButton.flyoutLocked) fl:Hide() tick(1)
 combat=true head.scripts.OnEnter(head) assert(not fl.shown) mh.scripts.OnEnter(mh) assert(fl.shown) fl:Hide() combat=false db.hover=false head.scripts.OnEnter(head) assert(not fl.shown)
 hook(row) hook(row) local b=row.smartGearButton assert(b.plus.vis and not b.icon.vis) b.scripts.OnClick(b) assert(menu[2][2]:find("now Tank")) menu[2][4]() assert(b.icon.vis and b.ring.vis and not b.plus.vis and b.icon.tex=="M" and db.assign.mount==1) assert(menu[2][3]())
-menu[3][4]() assert(b.count.txt==2) menu[4][4]() assert(menu[4][3]() and next(db.assign)==nil) assert(b.plus.vis) b.scripts.OnEnter(b) b.scripts.OnLeave(b)
+menu[3][4]() assert(b.count.txt==2) menu[7][4]() assert(menu[7][1]=="CreateRadio" and menu[7][3]() and next(db.assign)==nil) assert(b.plus.vis) b.scripts.OnEnter(b) b.scripts.OnLeave(b)
 SlashCmdList.SMARTGEARSETS("auto") assert(db.enabled==false) local L={5,6} assert(PaperDollItemsFrame.flyoutSettings.postGetItemsFunc(head,L,2)==3 and #L==3 and L[1]==98)
 local A=head.popoutButton pane.shown=true db.hover=true A:SetShown(true) assert(not A.shown,"arrow hidden") SlashCmdList.SMARTGEARSETS("hover") assert(A.shown,"arrow back") SlashCmdList.SMARTGEARSETS("hover") assert(not A.shown)
 print("UI OK")

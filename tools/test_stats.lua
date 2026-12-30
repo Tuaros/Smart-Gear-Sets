@@ -7,7 +7,7 @@ local function frame(p,t) local f=obj(p) function f:Show() self.sh=true end func
 local all={} local BAR function CreateFrame(_,_,p,t) local f=frame(p,t) f.t=t function f:GetHeight() return 100 end if t=="MinimalScrollBar" then BAR=f f.pct=0 function f:SetScrollPercentage(v) self.pct=v end function f:GetScrollPercentage() return self.pct end function f:SetVisibleExtentPercentage(v) self.vis=v end end all[#all+1]=f return f end
 CharacterStatsPaneScrollBox=frame() CharacterStatsPaneScrollBox.ScrollBox=frame() CharacterStatsPaneScrollBox.ScrollBar=frame()
 GameTooltip=frame() SOUNDKIT={} function PlaySound() end HEALTH="Health" MANA="Mana" function UnitPowerType() return 0,"MANA" end
-for i,n in ipairs{"Strength","Agility","Stamina","Intellect","Spirit"} do _G["SPELL_STAT"..i.."_NAME"]=n end
+for i,n in ipairs{"Strength","Agility","Stamina","Intellect","Spirit"} do _G["SPELL_STAT"..i.."_NAME"]=n end SPELL_STAT1_NAME="Stärke" SPELL_STAT2_NAME="Сила"
 Enum={Damageclass={Arcane=6,Fire=2,Frost=4,Nature=3,Shadow=5}}
 local val,secret={},false local function up(n) return {updateFunc=function(f) if secret then error("secret") end local v=val[n] or 5 f.Value:SetText(v) if f.Label then f.Label:SetText(n) end f:Show() return v end} end
 PAPERDOLL_STATINFO=setmetatable({},{__index=function(_,k) return up(k) end}) function PaperDollFrame_SetResistance(f,_,c) if secret then error("s") end f.Value:SetText(c) return 0 end
@@ -37,4 +37,4 @@ local menu MenuUtil={CreateContextMenu=function(_,g) menu={} g(nil,setmetatable(
 local row for _,f in ipairs(all) do if f.s.OnMouseUp and not row then row=f end end row.s.OnMouseUp(row) assert(#menu==7 and not menu[2][2]())
 menu[2][3]() assert(db.schools[2] and H()==180+26+18,H()) local holy for _,f in ipairs(all) do if f.stat and f.stat.stat=="SCHOOL2" then holy=f end end assert(holy.Value.t=="362" and holy.Label.t:find("Holy") and holy.tooltip=="Holy spell damage 362")
 secret=true hook() assert(holy.sh and holy.Value.t=="362") secret=false val.SPELLPOWER=339 hook() assert(H()==180+26+36) menu[2][3]() assert(not holy.sh and H()==180+26+18)
-db.tiles=false ns.applyStats() assert(CharacterStatsPaneScrollBox.ScrollBox.sh and not all[1].sh) print("STATS OK")
+db.tiles=false ns.applyStats() assert(CharacterStatsPaneScrollBox.ScrollBox.sh and not all[1].sh) local ok1,ok2 for _,f in ipairs(all) do if f.caption then ok1=ok1 or f.caption.t=="Stä" ok2=ok2 or f.caption.t=="Сил" end end assert(ok1 and ok2,"labels") print("STATS OK")

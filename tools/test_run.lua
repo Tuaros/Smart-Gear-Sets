@@ -15,7 +15,11 @@ function InCombatLockdown() return env.combat end function UnitIsDeadOrGhost() r
 function UnitCastingInfo() end function UnitChannelInfo() end
 function GetCursorInfo() return cur and "item" end function CursorHasItem() return cur~=nil end
 function IsInventoryItemLocked() return false end
-function GetInventoryItemID(_,s) return W[s] and 1 end
+local nums,names={},{} local function num(x) if not x then return nil end if not nums[x] then names[#names+1]=x nums[x]=100+#names end return nums[x] end
+function GetInventoryItemID(_,s) return num(W[s]) end function GetInventoryItemLink(_,s) return W[s] and "["..W[s].."]" end
+local spec,specs=1,2 C_SpecializationInfo={GetActiveSpecGroup=function() return spec end} function GetNumSpecGroups() return specs end
+StaticPopupDialogs={} local popup function StaticPopup_Show(w,a,b,d) popup={w=w,a=a,b=b,d=d} end
+function hooksecurefunc(t,k,f) local o=t[k] t[k]=function(...) local r=o(...) f(...) return r end end
 ItemLocation={CreateFromEquipmentSlot=function(_,s) return {g=W[s],IsValid=function() return W[s]~=nil end} end,
  CreateFromBagAndSlot=function(_,b,i) return {g=B[i]} end}
 C_Item={GetItemGUID=function(l) return l.g end}
@@ -34,9 +38,17 @@ C_EquipmentSet={GetEquipmentSetInfo=function(id) local s=sets[id]; if not s then
    local eq=true for k,v in pairs(s.items) do if (W[k] or false)~=v then eq=false end end return s.name,1,id,eq end,
  GetEquipmentSetIDs=function() local r={} for k in pairs(sets) do r[#r+1]=k end return r end,
  EquipmentSetContainsLockedItems=function() return false end}
-local uses=0
+local uses=0 local saveIgnored={}
+C_EquipmentSet.GetIgnoredSlots=function(id) local r={} for k=1,19 do if sets[id].items[k]==nil then r[k]=true end end return r end
+C_EquipmentSet.GetItemIDs=function(id) local r={} for k,v in pairs(sets[id].items) do r[k]=v and num(v) or 0 end return r end
+C_EquipmentSet.IsSlotIgnoredForSave=function(k) return saveIgnored[k]==true end C_EquipmentSet.IgnoreSlotForSave=function(k) saveIgnored[k]=true end C_EquipmentSet.UnignoreSlotForSave=function(k) saveIgnored[k]=nil end
+C_EquipmentSet.SaveEquipmentSet=function(id) local n={} for k=1,19 do if not saveIgnored[k] then n[k]=W[k] or false end end sets[id].items=n end
+C_Item.GetItemCount=function(i) local n=0 for k=1,19 do if num(W[k])==i then n=n+1 end end for k=1,SIZE do if num(B[k])==i then n=n+1 end end return n end
+C_Item.GetItemInfo=function(i) return names[i-100],"["..names[i-100].."]" end
+C_Item.EquipItemByName=function(i,slot) assert(not env.combat,"BLOCKED") for k=1,SIZE do if num(B[k])==i then cur={B,k} place(slot) return end end end
+local swaps=0
 C_EquipmentSet.UseEquipmentSet=function(id) uses=uses+1; local ok=not env.combat
-  C_Timer.After(0.1,function() for k=1,19 do local v=sets[id].items[k]
+  C_Timer.After(0.1,function() if env.combat then fire("EQUIPMENT_SWAP_FINISHED",false,id) return end for k=1,19 do local v=sets[id].items[k]
     if v and W[k]~=v then for i=1,SIZE do if B[i]==v then cur={B,i} place(k) break end end
       if W[k]~=v then for o=1,19 do if W[o]==v then cur={W,o} place(k) break end end end end end
     fire("EQUIPMENT_SWAP_FINISHED",ok,id) end) end
@@ -45,7 +57,8 @@ function CreateFrame() return {SetScript=function(_,_,f) handler=f end,RegisterE
 fire=function(e,...) handler(nil,e,...) end
 function UnitClass() return "Paladin","PALADIN" end
 local ns={}
-local function load() assert(loadfile("Swap.lua"))("SmartGearSets",ns); fire("ADDON_LOADED","SmartGearSets"); fire("PLAYER_ENTERING_WORLD"); run(3) end
+local plainUse=C_EquipmentSet.UseEquipmentSet
+local function load() C_EquipmentSet.UseEquipmentSet=plainUse assert(loadfile("Swap.lua"))("SmartGearSets",ns); fire("ADDON_LOADED","SmartGearSets"); fire("PLAYER_ENTERING_WORLD"); run(3) end
 local n=0
 local function show() local s="" for k=1,19 do s=s..k.."="..tostring(W[k]).." " end return s end
 local function eq(want,label) n=n+1 for k=1,19 do if W[k]~=want[k] then error(label..": slot "..k.." want "..tostring(want[k]).."\n"..show().."\n"..table.concat(out,"\n"),2) end end end
@@ -91,4 +104,44 @@ ns.toggle(2,"city") ns.toggle(2,"city") env.rest=true run(5) assert(W[1]=="hat")
 sets[2]=nil fire("EQUIPMENT_SETS_CHANGED") run(5) eq(tank,"deleted set") assert(ns.db().assign.city==nil)
 -- taxi ignored
 ns.toggle(1,"mount") env.rest=false env.taxi=true mount(true) run(5) eq(tank,"taxi")
+
+-- ===== 1.6: fixes and new features =====
+local function reset() for k in pairs(ns.db().assign) do ns.db().assign[k]=nil end for k in pairs(env) do env[k]=false end env.inst=nil run(6)
+  W=copy(tank) B={"spurs","rgloves","carrot","2Hstaff","hat","fins","hhelm","hgloves","newhelm"} ns.db().state={lastSet=0,spec=1} spec=1 popup=nil out={} saveIgnored={}
+  sets={[0]={name="Tank",items=copy(tank)},[1]={name="Mounted",items={[8]="spurs",[10]="rgloves",[14]="carrot"}},[2]={name="City",items={[1]="hat",[16]="2Hstaff"}},[4]={name="Heal",items={[1]="hhelm",[10]="hgloves"}}} run(2) end
+local function regen(v) env.combat=v fire(v and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED") end
+local heal=copy(tank) heal[1]="hhelm" heal[10]="hgloves"
+-- a fight that starts in the middle of an automatic swap: finished afterwards
+reset() ns.toggle(2,"city") run(3) env.rest=true run(1.05) while uses==0 do run(0.05) end
+reset() ns.toggle(1,"mount") run(1) uses=0 env.mounted=true fire("PLAYER_MOUNT_DISPLAY_CHANGED") while uses==0 do run(0.02) end regen(true) run(6) eq(tank,"swap interrupted") regen(false) run(4) eq(mounted,"swap finished after combat") mount(false) run(5) eq(tank,"and undone")
+-- deleting the last set clears its situation
+reset() ns.toggle(2,"city") sets={} fire("EQUIPMENT_SETS_CHANGED") run(3) assert(ns.db().assign.city==nil,"last set deleted")
+-- mounted straight from the city set: every slot changes once
+reset() ns.toggle(2,"city") ns.toggle(1,"mount") env.rest=true run(5) eq(city,"city") local moves=0 local pick=C_Container.PickupContainerItem C_Container.PickupContainerItem=function(...) moves=moves+1 return pick(...) end
+sets[1].items[1]="fins" mount(true) run(5) local mc=copy(mounted) mc[1]="fins" eq(mc,"city to mount") for i=1,SIZE do assert(B[i]~=nil or true) end mount(false) run(5) eq(city,"back in city") env.rest=false run(5) eq(tank,"left city") C_Container.PickupContainerItem=pick
+-- set picked in combat goes on afterwards, the latest one wins
+reset() regen(true) C_EquipmentSet.UseEquipmentSet(0) run(1) assert(#out==0,"already worn") C_EquipmentSet.UseEquipmentSet(1) C_EquipmentSet.UseEquipmentSet(4) run(5) eq(tank,"nothing in combat") assert(out[2]:find("Heal")) regen(false) run(4) eq(heal,"heal after combat")
+-- also when the fight starts mid-swap
+reset() C_EquipmentSet.UseEquipmentSet(4) regen(true) run(3) eq(tank,"manual interrupted") regen(false) run(4) eq(heal,"manual finished")
+-- picked while mounted in a fight: stays on after the mount too
+reset() ns.toggle(1,"mount") mount(true) run(4) regen(true) C_EquipmentSet.UseEquipmentSet(4) run(1) regen(false) run(5) local hm=copy(mounted) hm[1]="hhelm" hm[10]="hgloves" eq(hm,"own choice on mount") mount(false) run(5) assert(W[1]=="hhelm" and W[10]=="hgloves","choice kept")
+-- mount set only outdoors, and the setting that turns that off
+reset() ns.toggle(1,"mount") env.inst="raid" mount(true) run(4) eq(tank,"no riding gear in a raid") ns.db().outdoorsOnly=false ns.schedule() run(4) eq(mounted,"allowed by setting") ns.db().outdoorsOnly=true env.inst=nil run(4) mount(false) run(5) eq(tank,"outside again")
+-- talents: nothing chosen changes nothing
+reset() spec=2 fire("ACTIVE_TALENT_GROUP_CHANGED") run(4) eq(tank,"spec without a set")
+ns.toggle(4,"spec1") ns.toggle(0,"spec2") spec=1 fire("ACTIVE_TALENT_GROUP_CHANGED") run(4) eq(heal,"spec 1 is heal") spec=2 fire("ACTIVE_TALENT_GROUP_CHANGED") run(4) eq(tank,"spec 2 is tank")
+W=copy(tank) fire("PLAYER_ENTERING_WORLD") run(4) eq(tank,"login never swaps") assert(#ns.situationsOf(4)==1 and ns.situationsOf(4)[1].key=="spec1")
+-- in the city the talents change the gear underneath the city set
+ns.toggle(2,"city") env.rest=true run(5) eq(city,"city on") spec=1 fire("ACTIVE_TALENT_GROUP_CHANGED") run(6) local ch=copy(city) ch[10]="hgloves" eq(ch,"city over heal") env.rest=false run(5) eq(heal,"heal underneath")
+ns.db().enabled=false spec=2 fire("ACTIVE_TALENT_GROUP_CHANGED") run(4) eq(heal,"off means off") ns.db().enabled=true
+-- missing items are named
+reset() for i=1,SIZE do if B[i]=="hhelm" then B[i]=nil end end C_EquipmentSet.UseEquipmentSet(4) run(3) assert(#out==1 and out[1]:find("[hhelm]",1,true) and not out[1]:find("hgloves"),out[1])
+-- offer to save: once, only for a real new piece, and it saves only this set's slots
+local function wear(x,slot) for i=1,SIZE do if B[i]==x then cur={B,i} place(slot) break end end fire("PLAYER_EQUIPMENT_CHANGED",slot) run(2) end
+reset() saveIgnored={[5]=true} wear("newhelm",1) assert(popup and popup.b=="Tank" and popup.a=="[newhelm]") StaticPopupDialogs[popup.w].OnAccept(nil,popup.d) assert(sets[0].items[1]=="newhelm" and sets[0].items[5]==nil and saveIgnored[5] and not saveIgnored[4])
+popup=nil run(2) wear("helm",1) assert(popup) popup=nil wear("newhelm",1) wear("helm",1) assert(not popup,"asked twice")
+reset() wear("hhelm",1) assert(not popup,"belongs to another set") reset() wear("carrot",13) assert(not popup,"trinket") reset() ns.db().askSave=false wear("newhelm",1) assert(not popup,"turned off") ns.db().askSave=true
+reset() wear("carrot",13) wear("newhelm",1) assert(not popup,"would also save the trinket")
+-- trinket picked in combat waits
+reset() regen(true) ns.queueItem(14,num("carrot")) assert(ns.queuedItem(14)) run(4) assert(W[14]=="trB") regen(false) run(3) assert(W[14]=="carrot" and not ns.queuedItem(14)) regen(true) ns.queueItem(14,num("trB")) ns.queueItem(14,num("carrot")) regen(false) run(3) assert(W[14]=="carrot","cancelled")
 io.write("OK ",n," gear checks\n")

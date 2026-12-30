@@ -58,7 +58,15 @@ local function powerName()
 end
 
 local function statName(index)
-    return function() return (_G["SPELL_STAT" .. index .. "_NAME"] or ""):sub(1, 3) end
+    return function()
+        -- Three letters, not three bytes: "Stärke" must not be cut inside the "ä".
+        local letters = {}
+        for letter in (_G["SPELL_STAT" .. index .. "_NAME"] or ""):gmatch("[\1-\127\194-\244][\128-\191]*") do
+            letters[#letters + 1] = letter
+            if #letters == 3 then break end
+        end
+        return table.concat(letters)
+    end
 end
 
 local mainTiles = {

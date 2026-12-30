@@ -10,7 +10,10 @@ Small upgrades for the character window in **World of Warcraft: Forever**. It wo
 - **Sets that equip themselves.** Each set gets a small button where you choose when to wear it: mounted, swimming, city / inn, dungeon, raid, battleground / arena, or manual only.
 - **Your gear comes back.** When the situation ends, the addon puts back the exact items it replaced. Pieces you changed yourself are left alone.
 - **Cleaner stats page.** Health, mana, speed and attributes as tiles, with the other stats in categories you can fold. Click **Spell Damage** to choose which schools get their own row.
-- **Weapon buttons.** A button on the screen opens your weapons, and a second one your shields and off-hand items while you are not holding a two-hander. Click to equip, also in combat.
+- **Sets for your talents.** Choose a set for each talent spec, or leave a spec on "Don't change anything".
+- **Sets after combat.** Pick a set in a fight and it goes on when the fight ends.
+- **Buttons on the screen.** Weapons and off hand (also in combat), all your sets, and your trinkets with their cooldown.
+- **Keeps sets up to date.** Replace a piece and the addon offers to save it. It also names items that are missing from a set.
 - **Minimap button.** Opens the settings. It follows the edge of round and square minimaps.
 
 ## Install
@@ -28,10 +31,16 @@ Small upgrades for the character window in **World of Warcraft: Forever**. It wo
 
 If more than one situation applies, the first in this order wins: swimming, mounted, battleground / arena, raid, dungeon, city / inn.
 
-## Weapon buttons
+## Buttons on the screen
 
-- **Move them:** open the game's Edit Mode and drag the main weapon button.
-- **Choose what is shown:** point at a button, hold **Shift**, and click a weapon to show or hide it.
+- **Turn them on or off:** minimap button, then **Buttons on the screen**. Trinkets are off by default.
+- **Move them:** open the game's Edit Mode and drag the first button of a group.
+- **Choose what is shown:** point at a weapon or trinket button, hold **Shift**, and click an item to show or hide it.
+- **Trinkets:** click a button to use the trinket, point at it to swap it.
+
+## Sets for your talents
+
+Minimap button, then **Set for each talent spec**. This needs the second talent spec to be unlocked. Your situations still work on top: a city set, for example, stays on while your spec's set waits underneath.
 
 ## Commands
 
@@ -42,6 +51,8 @@ If more than one situation applies, the first in this order wins: swimming, moun
 | `/sgs hover` | Turn the hover list on or off |
 | `/sgs stats` | Switch between the tiles and Blizzard's stats page |
 | `/sgs weapons` | Show or hide the weapon buttons |
+| `/sgs sets` | Show or hide the set button |
+| `/sgs trinkets` | Show or hide the trinket buttons |
 | `/sgs minimap` | Show or hide the minimap button |
 
 `/smartgearsets` works too, in case another addon uses `/sgs`.
@@ -49,6 +60,7 @@ If more than one situation applies, the first in this order wins: swimming, moun
 ## Good to know
 
 - Only weapons can be swapped in combat. For everything else the addon waits until the fight ends.
+- Mount and swim sets are not used in dungeons, raids and battlegrounds unless you allow it in the settings.
 - Settings are saved per character.
 - Run only one automatic gear swapper at a time, or they will work against each other.
 

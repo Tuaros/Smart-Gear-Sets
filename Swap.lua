@@ -9,6 +9,7 @@ local SWAP_TIMEOUT = 2.5   -- seconds to wait for the game to confirm a swap
 local MAX_RESTORE_STEPS = 40
 
 local db, loading, applying, manualDuringApply
+local queuedItems = {}     -- slot -> item ID picked during a fight
 local lastSwim = -100
 local restoreSteps = 0
 
@@ -45,6 +46,21 @@ ns.situations = {
       test = function() return IsResting() end },
 }
 
+-- Talent specs are assigned like situations, but they change your normal gear
+-- once, when you switch, instead of being put on and taken off again.
+ns.specs = {
+    { key = "spec1", label = "Talents: " .. (DUAL_SPEC_PRIMARY or "Primary"), icon = "Interface\\Icons\\INV_Misc_Book_09" },
+    { key = "spec2", label = "Talents: " .. (DUAL_SPEC_SECONDARY or "Secondary"), icon = "Interface\\Icons\\INV_Misc_Book_11" },
+}
+
+function ns.hasDualSpec()
+    return GetNumSpecGroups ~= nil and GetNumSpecGroups() > 1
+end
+
+local function activeSpec()
+    return C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup and C_SpecializationInfo.GetActiveSpecGroup()
+end
+
 local function setInfo(id)
     if id == nil then return end
     local name, _, _, isEquipped = Sets.GetEquipmentSetInfo(id)
@@ -54,9 +70,12 @@ ns.setInfo = setInfo
 
 local function wantedSet()
     if not db.enabled then return nil end
+    -- Riding and swimming gear is no good where you can be attacked at any moment.
+    local inside = db.outdoorsOnly and IsInInstance()
     for _, s in ipairs(ns.situations) do
         local id = db.assign[s.key]
-        if id ~= nil and s.test() and setInfo(id) then return id end
+        local skip = inside and (s.key == "mount" or s.key == "swim")
+        if id ~= nil and not skip and s.test() and setInfo(id) then return id end
     end
     return nil
 end
@@ -96,8 +115,17 @@ local function schedule(delay)
 end
 ns.schedule = schedule
 
+-- What the addon remembers between steps (saved, so a reload loses nothing):
+--   current  the situation set that is on
+--   base     gear before a swap that is still running
+--   diff     slots the situation set changed: from what, to what
+--   carry    gear still owed to you while going from one set straight to another
+--   plan     slots being put back right now
+--   request  a set you or your talents asked for, waiting to go on
+--   retry    a fight interrupted the situation set
 local function forget()
-    db.state.base, db.state.diff, db.state.plan = nil, nil, nil
+    local state = db.state
+    state.base, state.diff, state.plan, state.carry = nil, nil, nil, nil
 end
 
 -- Remember which slots the swap changed.
@@ -114,36 +142,89 @@ local function recordDiff()
     return true
 end
 
+-- Names of the set's items you do not have with you.
+local function missingItems(id)
+    local names, ignored = {}, Sets.GetIgnoredSlots(id) or {}
+    for slot, item in pairs(Sets.GetItemIDs(id) or {}) do
+        if item and item > 1 and not ignored[slot] and C_Item.GetItemCount(item) == 0 then
+            local name, link = C_Item.GetItemInfo(item)
+            names[#names + 1] = link or name or ("item " .. item)
+        end
+    end
+    return names
+end
+ns.missingItems = missingItems
+
+local function reportMissing(id, always)
+    local name = setInfo(id)
+    if not name then return end
+    if #missingItems(id) > 0 then
+        -- Asking once more a moment later gives the game time to load the names.
+        C_Timer.After(0.5, function()
+            local list = missingItems(id)
+            if #list > 0 then say("\"" .. name .. "\" is missing " .. table.concat(list, ", ") .. ".") end
+        end)
+    elseif always then
+        say("could not put on all of \"" .. name .. "\".")
+    end
+end
+
+local ownCall = false
+local function useSet(id)
+    ownCall = true
+    Sets.UseEquipmentSet(id)
+    ownCall = false
+end
+
 local function finishApply(token)
     if applying ~= token then return end
+    local state = db.state
     if manualDuringApply then
         forget()
-    elseif not recordDiff() then
+        if state.request == token.request then state.request = nil end
+    elseif not token.request and not recordDiff() then
         C_Timer.After(0.3, function() finishApply(token) end)
         return
     end
+    local manual = manualDuringApply
     applying, manualDuringApply = nil, nil
     local name, isEquipped = setInfo(token.id)
-    if name and not isEquipped and not InCombatLockdown() and db.state.diff then
-        say("could not put on all of \"" .. name .. "\". Check that its items are in your bags.")
+    if name and not isEquipped and not manual then
+        if token.combat or InCombatLockdown() then
+            -- A fight got in the way: finish the job afterwards.
+            if not token.request then state.retry = true end
+            schedule()
+            return
+        end
+        reportMissing(token.id, true)
     end
+    if token.request and state.request == token.request then state.request = nil end
     schedule()
 end
 
-local function apply(id)
+local function apply(id, request)
     if Sets.EquipmentSetContainsLockedItems(id) then schedule(0.3) return end
+    local state = db.state
     local _, isEquipped = setInfo(id)
-    if isEquipped then
-        forget()
-        db.state.current = id
-        return
+    if request then
+        if isEquipped then
+            state.request = nil
+            schedule()
+            return
+        end
+    else
+        local gear = snapshot()
+        if not gear then schedule(0.5) return end
+        for slot, guid in pairs(state.carry or {}) do gear[slot] = guid end
+        state.base, state.diff, state.carry, state.current = gear, nil, nil, id
+        if isEquipped then
+            if not recordDiff() then schedule(0.5) end
+            return
+        end
     end
-    local gear = snapshot()
-    if not gear then schedule(0.5) return end
-    db.state.base, db.state.diff, db.state.current = gear, nil, id
-    local token = { id = id }
+    local token = { id = id, request = request }
     applying = token
-    Sets.UseEquipmentSet(id)
+    useSet(id)
     C_Timer.After(SWAP_TIMEOUT, function() finishApply(token) end)
 end
 
@@ -227,44 +308,207 @@ local function restoreStep()
         say("could not put all your previous gear back" .. (problem and (": " .. problem) or "") .. ".")
     end
     restoreSteps = 0
-    forget()
+    db.state.plan = nil
     schedule()
 end
 
-local function beginRestore()
-    local state, plan = db.state, {}
+-- The situation set is done: its slots are owed their old items.
+local function takeOff()
+    local state, carry = db.state, {}
     for slot, change in pairs(state.diff or {}) do
         -- A slot you changed yourself in the meantime is left alone.
-        if worn(slot) == change.to then plan[slot] = change.from end
+        if worn(slot) == change.to then carry[slot] = change.from end
     end
     state.diff, state.current = nil, nil
+    state.carry = next(carry) and carry or nil
+end
+
+-- Put back what the next set will not cover anyway. The rest waits, so going
+-- from one set to another changes each slot only once.
+local function planRestore(nextSet)
+    local state = db.state
+    if not state.carry then return false end
+    local ignored = nextSet ~= nil and (Sets.GetIgnoredSlots(nextSet) or {})
+    local plan = {}
+    for slot, guid in pairs(state.carry) do
+        if not ignored or ignored[slot] then plan[slot] = guid end
+    end
+    for slot in pairs(plan) do state.carry[slot] = nil end
+    if not next(state.carry) then state.carry = nil end
+    if not next(plan) then return false end
     restoreSteps = 0
-    if next(plan) then state.plan = plan end
+    state.plan = plan
+    return true
 end
 
 update = function()
     if not db or applying then return end
     local state = db.state
     local wanted = wantedSet()
-    if not (state.plan or state.base) and wanted == state.current then return end
+    local unfinished = state.plan or state.base or state.carry or state.request or state.retry
+    if not unfinished and wanted == state.current and not next(queuedItems) then return end
     if not canSwap() then schedule(0.5) return end
     -- Interrupted by a reload or logout in the middle of a swap.
     if state.base and not recordDiff() then schedule(0.5) return end
+
+    local request = state.request
+    if request and not setInfo(request.id) then
+        state.request, request = nil, nil
+    end
+    if request and not request.normalGear then
+        -- Your own choice beats everything until the situation changes.
+        forget()
+        state.retry, state.current = nil, wanted
+        apply(request.id, request)
+        return
+    end
     if state.plan then restoreStep() return end
-    if wanted == state.current then return end
-    if state.current ~= nil then beginRestore() end
-    if state.plan then restoreStep() return end
-    if wanted ~= nil then apply(wanted) end
+    if request or state.retry or state.carry or wanted ~= state.current then
+        state.retry = nil
+        if state.current ~= nil then takeOff() end
+        if planRestore(not request and wanted or nil) then restoreStep() return end
+        if request then apply(request.id, request) return end
+        if wanted ~= nil then apply(wanted) return end
+    end
+    for slot, item in pairs(queuedItems) do
+        queuedItems[slot] = nil
+        if GetInventoryItemID("player", slot) ~= item and C_Item.GetItemCount(item) > 0 then
+            C_Item.EquipItemByName(item, slot)
+            schedule(0.3)
+            break
+        end
+    end
+    if ns.onQueueChanged then ns.onQueueChanged() end
+end
+
+-- An item for a slot that cannot be changed in combat. Picking the worn item cancels.
+function ns.queueItem(slot, item)
+    queuedItems[slot] = GetInventoryItemID("player", slot) ~= item and item or nil
+    if ns.onQueueChanged then ns.onQueueChanged() end
+    schedule()
+end
+
+function ns.queuedItem(slot) return queuedItems[slot] end
+
+-- Offer to save new gear -----------------------------------------------------------
+
+-- Weapons and trinkets are swapped back and forth all the time, so they never ask.
+local NEVER_ASK = { [4] = true, [13] = true, [14] = true, [16] = true, [17] = true, [18] = true, [19] = true }
+local asked = {}
+
+local function usedByAnotherSet(item, id)
+    for _, other in ipairs(Sets.GetEquipmentSetIDs() or {}) do
+        if other ~= id then
+            for _, theirs in pairs(Sets.GetItemIDs(other) or {}) do
+                if theirs == item then return true end
+            end
+        end
+    end
+    return false
+end
+
+-- The slots where you wear something else than the set, or nil if saving now
+-- would also store something you did not mean to.
+local function newPieces(id)
+    local items, ignored, slots = Sets.GetItemIDs(id) or {}, Sets.GetIgnoredSlots(id) or {}, {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local item = GetInventoryItemID("player", slot)
+        local theirs = items[slot]
+        if theirs and theirs <= 1 then theirs = nil end
+        if not ignored[slot] and item ~= theirs then
+            if NEVER_ASK[slot] or not item or usedByAnotherSet(item, id) then return nil end
+            slots[#slots + 1] = slot
+        end
+    end
+    return #slots > 0 and #slots <= 3 and slots or nil
+end
+
+local function saveSet(id)
+    if InCombatLockdown() or not newPieces(id) then return end
+    -- Saving uses the slots marked in the Equipment Manager, so mark this set's
+    -- own ones and put your marks back afterwards.
+    local marks, ignored = {}, Sets.GetIgnoredSlots(id) or {}
+    for slot = FIRST_SLOT, LAST_SLOT do marks[slot] = Sets.IsSlotIgnoredForSave(slot) end
+    local function mark(list)
+        for slot = FIRST_SLOT, LAST_SLOT do
+            if list[slot] then Sets.IgnoreSlotForSave(slot) else Sets.UnignoreSlotForSave(slot) end
+        end
+    end
+    mark(ignored)
+    Sets.SaveEquipmentSet(id)
+    mark(marks)
+    say("saved to \"" .. (setInfo(id) or "") .. "\".")
+end
+
+StaticPopupDialogs["SMARTGEARSETS_SAVE"] = {
+    text = "Save %s to your set \"%s\"?",
+    button1 = "Save",
+    button2 = "Not now",
+    OnAccept = function(_, id) saveSet(id) end,
+    timeout = 30,
+    whileDead = false,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function checkNewGear()
+    local state = db and db.state
+    if not state or loading or applying or InCombatLockdown() then return end
+    if state.current ~= nil or state.plan or state.base or state.carry or state.request then return end
+    local best, bestIgnored
+    for _, id in ipairs(Sets.GetEquipmentSetIDs() or {}) do
+        local _, _, _, isEquipped, _, _, _, _, ignored = Sets.GetEquipmentSetInfo(id)
+        if isEquipped then
+            if id == state.lastSet then return end
+            if not best or (ignored or 0) < bestIgnored then best, bestIgnored = id, ignored or 0 end
+        end
+    end
+    if best then
+        state.lastSet = best
+        if ns.onSetChanged then ns.onSetChanged() end
+        return
+    end
+    local id = state.lastSet
+    local name = setInfo(id)
+    if not name or not db.askSave then return end
+    local slots = newPieces(id)
+    if not slots then return end
+    local links, key = {}, tostring(id)
+    for _, slot in ipairs(slots) do
+        links[#links + 1] = GetInventoryItemLink("player", slot) or "this item"
+        key = key .. ":" .. GetInventoryItemID("player", slot)
+    end
+    if asked[key] then return end
+    asked[key] = true
+    StaticPopup_Show("SMARTGEARSETS_SAVE", table.concat(links, ", "), name, id)
+end
+
+local checkQueued
+local function scheduleGearCheck()
+    if checkQueued then return end
+    checkQueued = true
+    C_Timer.After(1, function()
+        checkQueued = false
+        checkNewGear()
+    end)
 end
 
 -- Assignments -------------------------------------------------------------
 
 function ns.situationsOf(id)
     local list = {}
-    for _, s in ipairs(ns.situations) do
-        if db and id ~= nil and db.assign[s.key] == id then list[#list + 1] = s end
+    for _, group in ipairs({ ns.situations, ns.specs }) do
+        for _, s in ipairs(group) do
+            if db and id ~= nil and db.assign[s.key] == id then list[#list + 1] = s end
+        end
     end
     return list
+end
+
+function ns.assign(key, id)
+    db.assign[key] = id
+    schedule()
+    if ns.refreshSetRows then ns.refreshSetRows() end
 end
 
 function ns.toggle(id, key)
@@ -283,10 +527,11 @@ function ns.db() return db end
 
 -- A deleted set must not hand its situations to a new set with the same number.
 local function dropDeletedSets()
-    if loading or #(Sets.GetEquipmentSetIDs() or {}) == 0 then return end
+    if loading then return end
     for key, id in pairs(db.assign) do
         if not setInfo(id) then db.assign[key] = nil end
     end
+    if db.state.lastSet and not setInfo(db.state.lastSet) then db.state.lastSet = nil end
 end
 
 -- Events --------------------------------------------------------------------
@@ -300,6 +545,8 @@ function handlers.ADDON_LOADED(name)
     db = SmartGearSetsDB
     if db.enabled == nil then db.enabled = true end
     if db.hover == nil then db.hover = true end
+    if db.outdoorsOnly == nil then db.outdoorsOnly = true end
+    if db.askSave == nil then db.askSave = true end
     if db.tiles == nil then db.tiles = true end
     db.folded = db.folded or {}
     if not db.schools then
@@ -308,6 +555,9 @@ function handlers.ADDON_LOADED(name)
     end
     db.weapons = db.weapons or { shown = true }
     db.weapons.hidden = db.weapons.hidden or {}
+    db.sets = db.sets or { shown = true }
+    db.trinkets = db.trinkets or { shown = false }
+    db.trinkets.hidden = db.trinkets.hidden or {}
     db.minimap = db.minimap or { shown = true, angle = 200, shape = "auto" }
     db.assign = db.assign or {}
     db.state = db.state or {}
@@ -319,7 +569,9 @@ function handlers.PLAYER_LEAVING_WORLD() loading = true end
 function handlers.PLAYER_ENTERING_WORLD()
     C_Timer.After(1.5, function()
         loading = false
+        if db then db.state.spec = activeSpec() end
         schedule()
+        scheduleGearCheck()
     end)
 end
 
@@ -334,12 +586,60 @@ function handlers.EQUIPMENT_SWAP_FINISHED(success, id)
     elseif success and db then
         -- You put a set on yourself: keep it, there is nothing to undo later.
         forget()
+        db.state.retry = nil
+        scheduleGearCheck()
+    elseif db and id ~= nil and InCombatLockdown() and not db.state.request then
+        ns.wearAfterCombat(id)
     end
 end
 
 function handlers.EQUIPMENT_SETS_CHANGED()
-    if db then dropDeletedSets() schedule() end
+    if not db then return end
+    if #(Sets.GetEquipmentSetIDs() or {}) > 0 then
+        dropDeletedSets()
+    else
+        -- Either the last set is gone or the list is not loaded yet: look again.
+        C_Timer.After(1, dropDeletedSets)
+    end
+    schedule()
 end
+
+function handlers.PLAYER_REGEN_DISABLED()
+    if applying then applying.combat = true end
+end
+
+function handlers.PLAYER_EQUIPMENT_CHANGED() scheduleGearCheck() end
+
+function handlers.ACTIVE_TALENT_GROUP_CHANGED()
+    if not db or loading then return end
+    local spec = activeSpec()
+    if not spec or spec == db.state.spec then return end
+    db.state.spec = spec
+    local id = db.assign["spec" .. spec]
+    if db.enabled and id ~= nil and setInfo(id) then
+        db.state.request = { id = id, normalGear = true }
+        schedule()
+    end
+end
+
+function ns.wearAfterCombat(id)
+    local name, isEquipped = setInfo(id)
+    if not name or isEquipped then return end
+    db.state.request = { id = id }
+    say("\"" .. name .. "\" goes on after combat.")
+    schedule()
+end
+
+-- Every way to put on a set, Blizzard's own buttons and macros included, ends here.
+hooksecurefunc(Sets, "UseEquipmentSet", function(id)
+    if ownCall or not db then return end
+    if InCombatLockdown() then
+        ns.wearAfterCombat(id)
+    else
+        db.state.request = nil -- the latest choice wins
+        reportMissing(id)
+    end
+end)
 
 for _, event in ipairs({ "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING",
     "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do

@@ -1,0 +1,44 @@
+-- SetButton.lua: one button on the screen for your Equipment Manager sets.
+-- A set picked in combat goes on when the fight ends (see Swap.lua).
+local ADDON, ns = ...
+local Sets = C_EquipmentSet
+
+local DEFAULT_ICON = "Interface\\Icons\\INV_Chest_Plate04"
+
+local sets = ns.newGroup({ key = "sets", label = "Sets", x = -60, y = -180 })
+
+local function findSets()
+    local list = {}
+    for _, id in ipairs(Sets.GetEquipmentSetIDs() or {}) do
+        local name, icon = Sets.GetEquipmentSetInfo(id)
+        if name then list[#list + 1] = { id = id, name = name, icon = icon } end
+    end
+    return list
+end
+
+sets:addLauncher("Set", {
+    find = findSets,
+    setup = function(choice, entry)
+        choice:SetAttribute("type", "equipmentset")
+        choice:SetAttribute("equipmentset", entry.name)
+    end,
+    isWorn = function(entry)
+        local _, isEquipped = ns.setInfo(entry.id)
+        return isEquipped
+    end,
+    -- The set you wear, or the one you wore last.
+    icon = function()
+        local _, icon
+        if ns.db().state.lastSet ~= nil then _, icon = Sets.GetEquipmentSetInfo(ns.db().state.lastSet) end
+        return icon or DEFAULT_ICON
+    end,
+    tooltip = function(entry)
+        GameTooltip:SetEquipmentSet(entry.id)
+        for _, item in ipairs(ns.missingItems(entry.id)) do
+            GameTooltip:AddLine("Missing: " .. item, 1, 0.3, 0.3)
+        end
+        if InCombatLockdown() then GameTooltip:AddLine("Goes on after combat", 0.6, 0.6, 0.6) end
+    end,
+})
+
+function ns.onSetChanged() sets:refreshLook() end

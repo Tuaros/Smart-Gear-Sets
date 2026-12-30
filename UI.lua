@@ -131,13 +131,15 @@ local function refreshAll()
     end)
 end
 
+ns.refreshSetRows = refreshAll
+
 local function openMenu(button)
     local id = button:GetParent().setID
     local setName = ns.setInfo(id)
     if not setName then return end
     MenuUtil.CreateContextMenu(button, function(_, root)
         root:CreateTitle("Wear \"" .. setName .. "\" when:")
-        for _, s in ipairs(ns.situations) do
+        local function addChoice(s)
             local owner = ns.db().assign[s.key]
             local ownerName = owner ~= nil and owner ~= id and ns.setInfo(owner)
             local label = "|T" .. s.icon .. ":16|t " .. s.label
@@ -146,6 +148,12 @@ local function openMenu(button)
                 function() return ns.db().assign[s.key] == id end,
                 function() ns.toggle(id, s.key) refreshAll() end)
         end
+        for _, s in ipairs(ns.situations) do addChoice(s) end
+        if ns.hasDualSpec() then
+            root:CreateDivider()
+            for _, s in ipairs(ns.specs) do addChoice(s) end
+        end
+        root:CreateDivider()
         root:CreateRadio("Manual only",
             function() return #ns.situationsOf(id) == 0 end,
             function() ns.manualOnly(id) refreshAll() end)
@@ -161,6 +169,9 @@ local function showTooltip(button)
     if #list == 0 then GameTooltip:AddLine("Manual only", 1, 1, 1) end
     for _, s in ipairs(list) do GameTooltip:AddLine("Automatic: " .. s.label, 0.3, 1, 0.3) end
     if not ns.db().enabled then GameTooltip:AddLine("Automatic swapping is off", 1, 0.3, 0.3) end
+    for _, item in ipairs(ns.missingItems(button:GetParent().setID)) do
+        GameTooltip:AddLine("Missing: " .. item, 1, 0.3, 0.3)
+    end
     GameTooltip:AddLine("Click to choose", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
@@ -225,17 +236,19 @@ SlashCmdList.SMARTGEARSETS = function(text)
     elseif command == "stats" then
         db.tiles = not db.tiles
         ns.applyStats()
-    elseif command == "weapons" then
-        ns.toggleWeaponButton()
+    elseif command == "weapons" or command == "sets" or command == "trinkets" then
+        ns.toggleGroup(command)
     elseif command == "minimap" then
         ns.toggleMinimapButton()
     end
-    ns.say("automatic swapping is " .. (db.enabled and "ON" or "OFF") .. ", hover list is "
-        .. (db.hover and "ON" or "OFF") .. ", stat tiles are " .. (db.tiles and "ON" or "OFF")
-        .. ", weapon button is " .. (db.weapons.shown and "ON" or "OFF")
-        .. ".  Switch them with  /sgs auto,  /sgs hover,  /sgs stats,  /sgs weapons  and  /sgs minimap.")
-    for _, s in ipairs(ns.situations) do
-        local name = ns.setInfo(db.assign[s.key])
-        if name then print("   " .. s.label .. ": " .. name) end
+    local function state(name, on) return name .. (on and " |cff33ff33ON|r" or " |cffff5555OFF|r") end
+    ns.say(table.concat({ state("auto", db.enabled), state("hover", db.hover), state("stats", db.tiles),
+        state("weapons", db.weapons.shown), state("sets", db.sets.shown), state("trinkets", db.trinkets.shown),
+        state("minimap", db.minimap.shown) }, ", ") .. ".  Switch one with  /sgs  and its name.")
+    for _, group in ipairs({ ns.situations, ns.specs }) do
+        for _, s in ipairs(group) do
+            local name = ns.setInfo(db.assign[s.key])
+            if name then print("   " .. s.label .. ": " .. name) end
+        end
     end
 end
