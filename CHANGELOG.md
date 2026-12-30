@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.7.5
+## v1.7.6
 
 New
 
@@ -25,6 +25,7 @@ Fixed
 - A two-hander you put on yourself no longer ends up without a weapon when the situation changes
 - On a slow connection your old gear is still put back
 - One item the game refuses no longer holds up the rest
+- The stats page is no longer half empty when you first open it in combat. Stats the game hides in a fight show their last known value
 
 ## v1.5.1
 

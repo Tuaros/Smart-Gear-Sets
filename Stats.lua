@@ -11,7 +11,7 @@ panel:SetAllPoints()
 panel:Hide()
 
 -- Fill a tile or row from Blizzard's function; says whether to show the stat.
--- The game may withhold stats in a fight: then the last known value stays.
+-- The game withholds many stats in a fight: then the last known value stays.
 local function fill(frame, update, hideAt)
     local ok, visible = pcall(function()
         frame:Show()
@@ -19,6 +19,7 @@ local function fill(frame, update, hideAt)
         return frame:IsShown() and not (hideAt ~= nil and value == hideAt)
     end)
     if ok then frame.known = visible end
+    frame.stale = not ok
     frame:SetShown(frame.known or false)
     return frame.known
 end
@@ -98,7 +99,15 @@ placeTiles(mainTiles, -10)
 placeTiles(attributeTiles, -10 - TILE_HEIGHT - GAP)
 
 local function refreshTile(tile)
-    if tile.update and fill(tile, tile.update) then tile.caption:SetText(tile.name()) end
+    if not tile.update then return end
+    if fill(tile, tile.update) then
+        tile.caption:SetText(tile.name())
+    elseif tile.stale and tile.known == nil then
+        -- Never seen outside a fight, for example after a reload in the middle of one.
+        tile.caption:SetText(tile.name())
+        tile.Value:SetText("-")
+        tile:Show()
+    end
 end
 
 -- Categories --------------------------------------------------------------------
@@ -305,7 +314,7 @@ layout = function()
         local open = not folded[category.key]
         local any = category.strip ~= nil
         for _, row in ipairs(category.rows) do any = any or row.known end
-        category.header:SetShown(any)
+        category.header:SetShown(any or false)
         if any then
             category.header.sign:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up"
                 or "Interface\\Buttons\\UI-PlusButton-Up")
@@ -331,20 +340,37 @@ layout = function()
     syncScroll()
 end
 
-local function refresh()
-    if not panel:IsVisible() then return end
-    for _, tile in ipairs(tiles) do refreshTile(tile) end
+local note = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+note:SetPoint("BOTTOM", 0, 14)
+note:SetText("Some stats update after combat")
+note:Hide()
+
+local function readAll()
+    local stale = false
+    for _, tile in ipairs(tiles) do
+        refreshTile(tile)
+        stale = stale or tile.stale
+    end
     for _, category in ipairs(categories) do
         for _, row in ipairs(category.rows) do
             if row.stat.showFunc and not row.stat.showFunc() then
                 row.known = false
             else
                 fill(row, row.update, row.stat.hideAt)
+                stale = stale or row.stale
             end
         end
-        for _, tile in ipairs(category.tiles or {}) do fill(tile, tile.update) end
+        for _, tile in ipairs(category.tiles or {}) do
+            fill(tile, tile.update)
+            stale = stale or tile.stale
+        end
     end
+    note:SetShown(stale and InCombatLockdown() or false)
     layout()
+end
+
+local function refresh()
+    if panel:IsVisible() then readAll() end
 end
 
 ns.refreshStats = refresh
@@ -366,3 +392,20 @@ end
 
 pane:HookScript("OnShow", ns.applyStats)
 hooksecurefunc(pane, "UpdateStats", refresh)
+
+-- Read the stats while the game still tells them, also with the window closed, so
+-- opening it in a fight has something to show.
+local queued = false
+local reader = CreateFrame("Frame")
+reader:RegisterEvent("PLAYER_ENTERING_WORLD")
+reader:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+reader:RegisterEvent("PLAYER_REGEN_ENABLED")
+reader:RegisterUnitEvent("UNIT_AURA", "player")
+reader:SetScript("OnEvent", function()
+    if queued then return end
+    queued = true
+    C_Timer.After(1, function()
+        queued = false
+        if active() and not InCombatLockdown() then readAll() end
+    end)
+end)
