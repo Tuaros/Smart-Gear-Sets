@@ -340,10 +340,36 @@ layout = function()
     syncScroll()
 end
 
-local note = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-note:SetPoint("BOTTOM", 0, 14)
-note:SetText("Some stats update after combat")
-note:Hide()
+-- In a fight only Blizzard's own page may calculate the withheld stats. It keeps
+-- running under the tiles, so this button simply shows it until the fight ends.
+local live = false
+local liveButton = CreateFrame("Button", nil, pane, "BackdropTemplate")
+liveButton:SetSize(WIDTH, 20)
+liveButton:SetPoint("BOTTOM", -8, 8)
+liveButton:SetFrameLevel(pane:GetFrameLevel() + 50)
+liveButton:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+liveButton:SetBackdropColor(0.09, 0.07, 0.04, 0.95)
+liveButton:SetBackdropBorderColor(0.42, 0.33, 0.15, 0.9)
+liveButton.text = liveButton:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+liveButton.text:SetPoint("CENTER")
+liveButton:SetScript("OnEnter", function(self)
+    self:SetBackdropBorderColor(1, 0.82, 0.2, 1)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Stats in combat")
+    GameTooltip:AddLine("The game hides some stats from addons during a fight, so the tiles show their last known values. "
+        .. "Blizzard's own page shows them live. The tiles return when the fight ends.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+liveButton:SetScript("OnLeave", function(self)
+    self:SetBackdropBorderColor(0.42, 0.33, 0.15, 0.9)
+    GameTooltip:Hide()
+end)
+liveButton:Hide()
+
+local function updateLiveButton(stale)
+    liveButton.text:SetText(live and "Back to tiles" or "Show live stats")
+    liveButton:SetShown((live or stale) and InCombatLockdown() or false)
+end
 
 local function readAll()
     local stale = false
@@ -365,7 +391,7 @@ local function readAll()
             stale = stale or tile.stale
         end
     end
-    note:SetShown(stale and InCombatLockdown() or false)
+    updateLiveButton(stale)
     layout()
 end
 
@@ -383,12 +409,20 @@ local function active()
 end
 
 function ns.applyStats()
-    local on = active() and true or false
+    if not InCombatLockdown() then live = false end
+    local on = active() and not live and true or false
     pane.ScrollBox:SetShown(not on)
     pane.ScrollBar:SetShown(not on)
     panel:SetShown(on)
+    updateLiveButton(false)
     refresh()
 end
+
+liveButton:SetScript("OnClick", function()
+    live = not live
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    ns.applyStats()
+end)
 
 pane:HookScript("OnShow", ns.applyStats)
 hooksecurefunc(pane, "UpdateStats", refresh)
@@ -400,12 +434,21 @@ local reader = CreateFrame("Frame")
 reader:RegisterEvent("PLAYER_ENTERING_WORLD")
 reader:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 reader:RegisterEvent("PLAYER_REGEN_ENABLED")
+reader:RegisterEvent("PLAYER_REGEN_DISABLED")
 reader:RegisterUnitEvent("UNIT_AURA", "player")
-reader:SetScript("OnEvent", function()
+reader:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" and ns.db() then
+        live = false
+        ns.applyStats()
+    end
     if queued then return end
     queued = true
     C_Timer.After(1, function()
         queued = false
-        if active() and not InCombatLockdown() then readAll() end
+        if InCombatLockdown() then
+            refresh()
+        elseif active() then
+            readAll()
+        end
     end)
 end)

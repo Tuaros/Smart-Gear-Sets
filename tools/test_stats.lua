@@ -1,7 +1,7 @@
 local function obj(p) local o={sh=true,p=p,s={}} return setmetatable(o,{__index=function(t,k) if type(k)=="string" and k:match("^[A-Z]") and k~="Label" and k~="Value" and k~="Background" then return function() end end end}) end
 local function frame(p,t) local f=obj(p) function f:Show() self.sh=true end function f:Hide() self.sh=false end function f:SetShown(v) assert(type(v)=="boolean") self.sh=v end
  function f:IsShown() return self.sh end function f:IsVisible() return self.sh end function f:SetScript(k,v) self.s[k]=v end f.HookScript=f.SetScript
- function f:SetHeight(h) self.h=h end function f:SetPoint(a,x,y) if type(y)=="number" then self.y=y end end
+ function f:GetFrameLevel() return 1 end function f:SetHeight(h) self.h=h end function f:SetPoint(a,x,y) if type(y)=="number" then self.y=y end end
  function f:CreateTexture() local t=obj() function t:SetShown() end return t end function f:CreateFontString() local t=obj() function t:SetText(x) self.t=x end return t end
  if t=="CharacterStatFrameTemplate" then f.Label=f:CreateFontString() f.Value=f:CreateFontString() f.Background=f:CreateTexture() end return f end
 local all={} local BAR function CreateFrame(_,_,p,t) local f=frame(p,t) f.t=t function f:GetHeight() return 100 end if t=="MinimalScrollBar" then BAR=f f.pct=0 function f:SetScrollPercentage(v) self.pct=v end function f:GetScrollPercentage() return self.pct end function f:SetVisibleExtentPercentage(v) self.vis=v end end all[#all+1]=f return f end
@@ -24,7 +24,7 @@ CharacterStatsPaneScrollBox.s.OnShow() local content for _,f in ipairs(all) do i
 local H=function() return content.h end
 -- weapons 22+18, defense 22+36, resist 22+48, gaps 12
 assert(H()==40+58+70+12,H()) assert(not CharacterStatsPaneScrollBox.ScrollBox.sh)
-local heads={} for _,f in ipairs(all) do if f.s.OnClick then heads[#heads+1]=f end end assert(#heads==4)
+local heads={} for _,f in ipairs(all) do if f.s.OnClick and not f.text then heads[#heads+1]=f end end assert(#heads==4)
 heads[1].s.OnClick() assert(H()==180-18) heads[4].s.OnClick() assert(H()==180-18-48) heads[1].s.OnClick() heads[4].s.OnClick() assert(H()==180 and next(db.folded)==nil)
 shield=false hook() assert(H()==162) shield=true val.OH=7 hook() assert(H()==198)
 secret=true val.OH=0 hook() assert(H()==198,"keeps last values") secret=false hook() assert(H()==180)
@@ -46,3 +46,10 @@ local function fresh(login) all={} later=nil CharacterStatsPaneScrollBox=frame()
  local t={} for _,f in ipairs(all) do if f.caption then t[f.caption.t or "?"]=f end end local rows=0 for _,f in ipairs(all) do if f.stat and f.known then rows=rows+1 end end return t,rows,reader end
 local t,rows,reader=fresh(true) assert(t["Stä"].sh and t["Stä"].Value.t==51 and rows>=4,"read before the fight")
 t,rows,reader=fresh(false) assert(t["Stä"].sh and t["Stä"].Value.t=="-" and rows==0) secret,combat=false,false reader.s.OnEvent() later() assert(t["Stä"].Value.t==51) print("STATS IN COMBAT OK")
+-- live stats: Blizzard's page until the fight ends
+local function liveBtn() for _,f in ipairs(all) do if f.text then return f end end end
+t,rows,reader=fresh(true) local b,box=liveBtn(),CharacterStatsPaneScrollBox.ScrollBox assert(b.sh and b.text.t=="Show live stats" and not box.sh)
+b.s.OnClick() assert(box.sh and not all[1].sh and b.sh and b.text.t=="Back to tiles") b.s.OnClick() assert(not box.sh and all[1].sh and b.sh) b.s.OnClick()
+secret,combat=false,false reader.s.OnEvent(reader,"PLAYER_REGEN_ENABLED") assert(not box.sh and all[1].sh and not b.sh)
+secret,combat=true,true reader.s.OnEvent(reader,"PLAYER_REGEN_DISABLED") later() assert(b.sh,"fight starts with the window open")
+db.tiles=false ns.applyStats() assert(box.sh and not b.sh) print("LIVE STATS OK")
