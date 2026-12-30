@@ -64,3 +64,5 @@ local names={"Weapon","OffHand","Set","Trinket1","Trinket2"} local L={} for _,n 
 local function enter(n) local b=_G["SmartGearSets"..n.."Button"] local function wrap(f) return {Show=function() f.sh=true end,Hide=function() f.sh=false end,RegisterAutoHide=function() end,AddToAutoHide=function() end} end
  local env={self={GetFrameRef=function(_,k) return wrap(assert(b.refs[k],k)) end,GetAttribute=function(_,k) return b.at[k] end}} assert(load(b.at._onenter,"snippet","t",env))() end
 combat=true for _,n in ipairs(names) do for _,l in pairs(L) do l.sh=true end enter(n) for m,l in pairs(L) do assert(l.sh==(m==n),n.." "..m) end end combat=false print("SETS AND TRINKETS OK")
+-- a reload in the middle of a fight: placed when it ends
+combat=true M.pt=nil fire("PLAYER_LOGIN") assert(M.pt==nil) combat=false fire("PLAYER_REGEN_ENABLED") assert(M.pt) print("PLACED AFTER COMBAT OK")

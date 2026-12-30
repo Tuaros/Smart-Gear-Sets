@@ -262,6 +262,9 @@ end
 -- Moving, only in Edit Mode ---------------------------------------------------------------------
 
 function Group:applyPosition()
+    -- After a reload in the middle of a fight this has to wait.
+    self.unplaced = InCombatLockdown()
+    if self.unplaced then return end
     local at, button = self:settings().position, self.launchers[1].button
     button:ClearAllPoints()
     if at then
@@ -402,6 +405,7 @@ events:SetScript("OnEvent", function(_, event)
                 group:refresh()
             end
         elseif event == "PLAYER_REGEN_ENABLED" then
+            if group.unplaced then group:applyPosition() end
             if group.pending then group:refresh() end
             group:updateChoosing()
         else

@@ -1,67 +1,63 @@
-**Point at a gear slot to swap items, and let your Equipment Manager sets equip themselves.**
+**Your sets put themselves on. Everything else is one click away.**
 
-Smart Gear Sets makes the character window in World of Warcraft: Forever quicker to use. It works with the sets you already have in Blizzard's Equipment Manager, so there is nothing to rebuild.
+Smart Gear Sets builds on the Equipment Manager that is already in World of Warcraft: Forever. Your sets stay where they are, and the addon takes care of the swapping.
 
-## Features
+## What it does
 
-**Point to swap**
-Point at a gear slot and the items that fit it pop up from your bags. Click one to equip it.
+### Sets that equip themselves
 
-**Sets that equip themselves**
-Choose when each set goes on: mounted, swimming, city or inn, dungeon, raid, battleground or arena. When it ends, you get back what you were wearing. Sets you leave on "Manual only" are never touched.
+Mount up and your riding gear goes on. Get off and you are back in what you wore before. Each set can have its own moment:
 
-**Weapon buttons**
-Swap weapons from a button on your screen, even in combat. A second button for shields and off-hand items appears while you are not holding a two-hander.
+- Mounted or swimming
+- City or inn
+- Dungeon, raid, battleground or arena
+- One of your talent specs
 
-**Sets for your talents**
-Choose a set for each talent spec and it goes on when you switch. Or leave a spec on "Don't change anything".
+Sets you leave on "Manual only" are never put on for you.
 
-**Keys for your sets**
-Give each set its own key. Pressed in combat, the set goes on when the fight ends.
+### Swap from your screen
 
-**Set and trinket buttons**
-All your sets one click away. A set picked in combat goes on when the fight ends. Optional trinket buttons show cooldowns and swap trinkets too.
+- **Weapons:** a button for your weapons that also works in combat. A second one for shields and off-hand items appears while you are not holding a two-hander.
+- **Sets:** all your sets behind one button. Give each set its own key and see it on the icon.
+- **Trinkets:** optional buttons to use your trinkets, watch their cooldowns and swap them.
 
-**Sets that stay up to date**
-Replace a piece and the addon offers to save it to your set. If something is missing, it tells you what.
+Pick a set or trinket in combat and it goes on when the fight ends. A small pulsing icon shows which set is waiting.
 
-**Stats as tiles**
-Health, mana, speed and attributes are always in view. The other stats sit in categories you can fold. Click Spell Damage to give schools such as Holy or Fire their own row.
+### Point at a slot to change it
 
-**Settings window**
-Everything in one place, opened from the minimap button. The button follows the edge of round and square minimaps.
+Point at a gear slot in the character window and the items from your bags that fit it pop up. Click one to wear it.
 
-## Quick start
+### A stats page you can read
 
-**Make a mount set**
+Health, mana, speed and attributes are tiles that are always in view. The rest sits in categories you can fold. Click Spell Damage to give Holy, Fire or any other school its own row.
+
+### Sets that stay complete
+
+Replace a piece of a set and the addon offers to save the new one. If something is missing from a set, it tells you what.
+
+## Your first automatic set
 
 1. Open the Equipment Manager and create a set with your riding items.
-2. Ignore every slot the set should not change, then press Save.
+2. Ignore every slot the set should not change, then press **Save**.
 3. Click the **+** on the set and tick **Mounted**.
 
-**Set up the weapon buttons**
+## Make it yours
 
-- **Move them:** open Edit Mode and drag the main weapon button.
-- **Choose what they show:** point at a button, hold **Shift** and click a weapon to show or hide it.
+Click the minimap button or type `/sgs` to open the settings. Everything can be turned on or off there.
 
-## Commands
+- **Move the buttons:** open the game's Edit Mode and drag the first button of a group.
+- **Choose what a list shows:** point at a weapon or trinket button, hold **Shift** and click an item to show or hide it.
+- **Set a key:** open the **Sets** page in the settings, click the key button and press a key.
 
-- `/sgs` opens the settings
-- `/sgs auto` turns automatic sets on or off
-- `/sgs hover` turns the item list on gear slots on or off
-- `/sgs stats` switches between the tiles and Blizzard's stats page
-- `/sgs weapons` shows or hides the weapon buttons
-- `/sgs sets` shows or hides the set button
-- `/sgs trinkets` shows or hides the trinket buttons
-- `/sgs minimap` shows or hides the minimap button
+Chat commands: `/sgs auto`, `hover`, `stats`, `weapons`, `sets`, `trinkets` and `minimap` turn each part on or off, for example `/sgs trinkets`.
 
 ## Good to know
 
-- Only weapons, shields and off-hand items can be swapped in combat. Other gear waits until the fight ends.
-- Mount and swim sets are not used in dungeons, raids and battlegrounds unless you allow it.
+- The game only allows weapons, shields and off-hand items to be swapped in combat.
+- Mount and swim sets stay off in dungeons, raids and battlegrounds. You can change this in the settings.
 - Settings are saved per character.
-- Use only one automatic gear swapper at a time.
+- Use only one addon that swaps gear automatically, or they will work against each other.
 
-Found a bug? Please report it on [GitHub](https://github.com/Tuaros/Smart-Gear-Sets/issues).
+Found a bug or have an idea? Tell me on [GitHub](https://github.com/Tuaros/Smart-Gear-Sets/issues).
 
-Released under the MIT License.
+Free and open source under the MIT License.

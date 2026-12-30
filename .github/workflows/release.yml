@@ -9,7 +9,7 @@
 # One-time setup in GitHub -> Settings -> Secrets and variables -> Actions:
 #   Secret   CF_API_TOKEN      CurseForge API token (never commit it)
 #   Variable CF_PROJECT_ID     numeric CurseForge project ID
-#   Variable CF_GAME_VERSIONS  optional, comma separated, default "1.60.1"
+#   Variable CF_GAME_VERSIONS  optional, comma separated, default "1.60.1,1.60.2"
 
 name: Release
 
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
-      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1' }}
+      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1,1.60.2' }}
     steps:
       - uses: actions/checkout@v4
 

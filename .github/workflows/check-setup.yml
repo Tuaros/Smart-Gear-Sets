@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
-      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1' }}
+      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS || '1.60.1,1.60.2' }}
     steps:
       - name: Token is saved
         env:

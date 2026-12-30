@@ -150,4 +150,24 @@ reset() assert(ns.pendingSet()==nil) local told=0 ns.onSetChanged=function() tol
 regen(true) C_EquipmentSet.UseEquipmentSet(1) assert(ns.pendingSet()==1 and told>0) run(4) assert(ns.pendingSet()==1) C_EquipmentSet.UseEquipmentSet(4) run(1) assert(ns.pendingSet()==4) told=0 regen(false) run(0.25) assert(ns.pendingSet()==4) run(4) eq(heal,"pending heal") assert(ns.pendingSet()==nil and told>0)
 C_EquipmentSet.UseEquipmentSet(0) assert(ns.pendingSet()==0) run(3) assert(ns.pendingSet()==nil) C_EquipmentSet.UseEquipmentSet(0) assert(ns.pendingSet()==nil,"already worn")
 reset() ns.toggle(1,"mount") run(1) uses=0 env.mounted=true fire("PLAYER_MOUNT_DISPLAY_CHANGED") while uses==0 do run(0.02) end assert(ns.pendingSet()==1) regen(true) run(6) assert(ns.pendingSet()==1,"interrupted automatic set waits") regen(false) run(5) assert(ns.pendingSet()==nil)
+-- ===== 1.7.5: found by random sequences =====
+local function byHand(x,slot) for i=1,SIZE do if B[i]==x then cur={B,i} place(slot) return end end error("no "..x) end
+-- a set of only a few slots, picked while mounted: the other riding gear still comes off
+reset() ns.toggle(1,"mount") mount(true) run(4) C_EquipmentSet.UseEquipmentSet(4) run(4) mount(false) run(6) eq(heal,"partial set while mounted")
+-- a two-hander changed by hand in the city stays, and the shield does not push it out
+reset() ns.toggle(2,"city") B[#B+1]="2Hbig" env.rest=true run(5) eq(city,"city") byHand("2Hbig",16) env.rest=false run(6) local own=copy(tank) own[16]="2Hbig" own[17]=nil eq(own,"own two-hander")
+-- mounting right after a click: both arrive
+reset() ns.toggle(1,"mount") C_EquipmentSet.UseEquipmentSet(4) mount(true) run(6) eq(({[1]="hhelm",[8]="spurs",[10]="rgloves",[11]="ringA",[12]="ringB",[13]="trA",[14]="carrot",[16]="sword",[17]="shield"}),"click, then mount") mount(false) run(6) eq(heal,"and off again")
+-- a set clicked during an automatic swap goes on right after it
+reset() ns.toggle(1,"mount") run(1) uses=0 env.mounted=true fire("PLAYER_MOUNT_DISPLAY_CHANGED") while uses==0 do run(0.02) end C_EquipmentSet.UseEquipmentSet(4) run(6) mount(false) run(6) eq(heal,"clicked during a swap")
+-- picking the worn set in a fight cancels the waiting one
+reset() regen(true) C_EquipmentSet.UseEquipmentSet(4) assert(ns.pendingSet()==4) C_EquipmentSet.UseEquipmentSet(0) assert(ns.pendingSet()==nil) regen(false) run(5) eq(tank,"cancelled")
+-- an item the game refuses does not hold up the others
+reset() ns.toggle(2,"city") env.rest=true run(5) local equip=EquipCursorItem EquipCursorItem=function(s) if s==1 then cur=nil return end equip(s) end env.rest=false run(12) assert(W[1]=="hat" and W[16]=="sword" and W[17]=="shield") assert(out[#out]:find("refused")) EquipCursorItem=equip
+-- items locked for several seconds: the old gear is still remembered
+reset() ns.toggle(1,"mount") local lock=true local isLocked=IsInventoryItemLocked IsInventoryItemLocked=function() return lock end mount(true) run(9) lock=false run(3) mount(false) run(6) eq(tank,"lag") IsInventoryItemLocked=isLocked
+-- a late answer to the addon's own swap is not your choice
+reset() ns.toggle(1,"mount") mount(true) run(5) eq(mounted,"mounted") fire("EQUIPMENT_SWAP_FINISHED",true,1) regen(true) fire("EQUIPMENT_SWAP_FINISHED",false,1) assert(ns.pendingSet()==nil) regen(false) mount(false) run(6) eq(tank,"late answer")
+-- a trinket picked in combat survives a reload
+reset() regen(true) ns.queueItem(14,num("carrot")) timers={} load() assert(ns.queuedItem(14)) regen(false) run(4) assert(W[14]=="carrot","queued over a reload")
 io.write("OK ",n," gear checks\n")

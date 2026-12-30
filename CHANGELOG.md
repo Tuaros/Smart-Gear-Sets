@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.7.4
+## v1.7.5
 
 New
 
@@ -21,6 +21,10 @@ Fixed
 - Deleting your last set no longer passes its situation on to the next new set
 - Short stat names are no longer broken in languages such as German and Russian
 - Going straight from one automatic set to another changes each slot only once
+- A set you pick yourself while mounted or swimming no longer leaves parts of the riding or swim gear on
+- A two-hander you put on yourself no longer ends up without a weapon when the situation changes
+- On a slow connection your old gear is still put back
+- One item the game refuses no longer holds up the rest
 
 ## v1.5.1
 
