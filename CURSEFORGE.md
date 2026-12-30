@@ -54,7 +54,7 @@ Chat commands: `/sgs auto`, `hover`, `stats`, `weapons`, `sets`, `trinkets` and 
 ## Good to know
 
 - The game only allows weapons, shields and off-hand items to be swapped in combat.
-- The game hides some stats from addons in combat. The tiles then keep their last value, and one click shows the live page.
+- Stats update live in combat. A few look different until it ends: attack power shows base and bonus separately, and speed is in yards per second (7.0 is normal running speed).
 - Mount and swim sets stay off in dungeons, raids and battlegrounds. You can change this in the settings.
 - Settings are saved per character.
 - Use only one addon that swaps gear automatically, or they will work against each other.

@@ -10,18 +10,160 @@ local panel = CreateFrame("Frame", nil, pane)
 panel:SetAllPoints()
 panel:Hide()
 
--- Fill a tile or row from Blizzard's function; says whether to show the stat.
--- The game withholds many stats in a fight: then the last known value stays.
-local function fill(frame, update, hideAt)
-    local ok, visible = pcall(function()
-        frame:Show()
-        local value = update(frame, "player")
-        return frame:IsShown() and not (hideAt ~= nil and value == hideAt)
+-- Live numbers in combat --------------------------------------------------------
+
+-- During a fight the game hands out many stats as "secret values": an addon may not
+-- calculate with them or compare them, so Blizzard's functions fail when we call
+-- them. It may still pass such a value on for the game to print, as it is.
+local GREEN, RED = "|cff20ff20", "|cffff2020"
+local best = {} -- which of several sources was the highest (or lowest) outside combat
+
+local function big(value)
+    local ok, text = pcall(BreakUpLargeNumbers, value)
+    if ok then return text end
+    return value
+end
+
+-- Adding up is not allowed, so base and bonus stand next to each other: 900 +150
+local function withBonus(value, base, plus, minus, rest)
+    local util = C_StringUtil
+    value:SetFormattedText("%s%s%s%s", big(base),
+        plus and util.WrapString(util.TruncateWhenZero(plus), " " .. GREEN .. "+", "|r") or "",
+        minus and util.WrapString(util.TruncateWhenZero(minus), " " .. RED, "|r") or "", rest or "")
+end
+
+local critSources = {
+    function() return GetCritChance() end,
+    function() return GetRangedCritChance() end,
+    function() return GetSpellCritChance() end,
+}
+local hasteSources = {
+    function() return (GetMeleeHaste()) end,
+    function() return (GetRangedHaste()) end,
+    function() return (UnitSpellHaste("player")) end,
+}
+local hitSources = {
+    { function() return GetHitModifier() end, function() return GetCombatRatingBonus(CR_HIT_MELEE) end },
+    { function() return GetRangedHitModifier() end, function() return GetCombatRatingBonus(CR_HIT_RANGED) end },
+    { function() return GetSpellHitModifier() end, function() return GetCombatRatingBonus(CR_HIT_SPELL) end },
+}
+
+local function highest(sources, read)
+    local index, top
+    for i, source in ipairs(sources) do
+        local value = read(source)
+        if not top or value > top then index, top = i, value end
+    end
+    return index
+end
+
+-- Called while everything can still be read.
+local function rememberSources()
+    pcall(function()
+        best.crit = highest(critSources, function(f) return f() end)
+        best.haste = highest(hasteSources, function(f) return f() end)
+        best.hit = highest(hitSources, function(f) return f[1]() + f[2]() end)
+        best.hitRating = hitSources[best.hit][2]() > 0
+        local school, low
+        for i = 2, 7 do
+            local bonus = GetSpellBonusDamage(i)
+            if not low or bonus < low then school, low = i, bonus end
+        end
+        best.school = school
     end)
-    if ok then frame.known = visible end
-    frame.stale = not ok
+end
+
+local function attribute(index)
+    return function(value) value:SetText(big((select(2, UnitStat("player", index))))) end
+end
+
+local function percent(source)
+    return function(value) value:SetFormattedText("%.1f%%", (source())) end
+end
+
+local liveStats = {
+    STRENGTH = attribute(1), AGILITY = attribute(2), STAMINA = attribute(3),
+    INTELLECT = attribute(4), SPIRIT = attribute(5),
+    MOVESPEED = function(value)
+        local _, run, _, swim = GetUnitSpeed("player")
+        if IsSwimming() then run = swim end
+        value:SetFormattedText("%.1f yd", run) -- per second; 7.0 is 100%
+    end,
+    MAINHAND_DAMAGE = function(value)
+        local low, high = UnitDamage("player")
+        value:SetFormattedText("%.0f-%.0f", low, high)
+    end,
+    OFFHAND_DAMAGE = function(value)
+        local _, _, low, high = UnitDamage("player")
+        value:SetFormattedText("%.0f-%.0f", low, high)
+    end,
+    RANGED_DAMAGE = function(value)
+        local _, low, high = UnitRangedDamage("player")
+        value:SetFormattedText("%.0f-%.0f", low, high)
+    end,
+    ATTACK_AP = function(value) withBonus(value, UnitAttackPower("player")) end,
+    RANGED_ATTACK_AP = function(value) withBonus(value, UnitRangedAttackPower("player")) end,
+    HITCHANCE = function(value)
+        local source = hitSources[best.hit or 1]
+        if best.hitRating then
+            value:SetFormattedText("%.1f%% + %.1f%%", source[2](), source[1]())
+        else
+            value:SetFormattedText("%.1f%%", (source[1]()))
+        end
+    end,
+    CRITCHANCE = function(value) value:SetFormattedText("%.1f%%", (critSources[best.crit or 1]())) end,
+    HASTE = function(value) value:SetFormattedText("%.1f%%", (hasteSources[best.haste or 1]())) end,
+    EXPERTISE = percent(function() return GetExpertise() end),
+    ARMORPEN = function(value) value:SetFormattedText("%d", (GetArmorPenetration())) end,
+    SPELLPOWER = function(value) value:SetText(big((GetSpellBonusDamage(best.school or 2)))) end,
+    SPELLHEALING = function(value) value:SetText(big((GetSpellBonusHealing()))) end,
+    SPELLPENETRATION = function(value) value:SetFormattedText("%d", (GetSpellPenetration())) end,
+    DEFENSE = function(value)
+        local base, bonus = UnitDefenseSkill("player")
+        withBonus(value, base, bonus, nil, " / " .. UnitLevel("player") * 5)
+    end,
+    DODGE = percent(function() return GetDodgeChance() end),
+    PARRY = percent(function() return GetParryChance() end),
+    BLOCK = function(value) value:SetFormattedText("%.0f%%", (GetBlockChance())) end,
+    ARMOR = function(value) value:SetText(big((select(2, UnitArmor("player"))))) end,
+}
+
+local LABELS = { MAINHAND_DAMAGE = "INVTYPE_WEAPONMAINHAND", DEFENSE = "DEFENSE", ARMOR = "STAT_ARMOR" }
+
+-- Fill a tile or row from Blizzard's function; says whether to show the stat.
+-- In a fight fall back to the live number, and to the last known one if even that fails.
+local function fill(frame, update, hideAt)
+    local value
+    local ok = pcall(function()
+        frame:Show()
+        value = update(frame, "player")
+    end)
+    if ok then
+        local shown = frame:IsShown()
+        local readable, visible = pcall(function() return shown and not (hideAt ~= nil and value == hideAt) end)
+        if readable then
+            frame.known = visible
+        elseif frame.known == nil then
+            frame.known = shown
+        end
+    end
+    local write = not ok and liveStats[frame.statName]
+    frame.live = write and pcall(write, frame.Value) or false
+    frame.stale = not ok and not frame.live
+    if frame.live and frame.known == nil and hideAt == nil then
+        -- First seen in a fight, after a reload: Blizzard's function never got to the label.
+        frame.known = true
+        local label = _G[LABELS[frame.statName] or ""]
+        if frame.Label and label then frame.Label:SetFormattedText(STAT_FORMAT, label) end
+    end
     frame:SetShown(frame.known or false)
     return frame.known
+end
+
+local function addCombatHint(frame)
+    if not frame.live or not GameTooltip:IsShown() then return end
+    GameTooltip:AddLine("The number in the list is live. These details are from before the fight.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
 end
 
 local function statUpdater(name)
@@ -45,6 +187,7 @@ local function newTile(parent, width, height)
     tile:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(1, 0.82, 0.2, 1)
         if self.onEnterFunc then self:onEnterFunc() else PaperDollStatTooltip(self) end
+        addCombatHint(self)
     end)
     tile:SetScript("OnLeave", function(self)
         self:SetBackdropBorderColor(0.42, 0.33, 0.15, 0.9)
@@ -90,7 +233,7 @@ local function placeTiles(list, top)
     for i, entry in ipairs(list) do
         local tile = newTile(panel, width, TILE_HEIGHT)
         tile:SetPoint("TOPLEFT", 10 + (i - 1) * (width + GAP), top)
-        tile.update, tile.name = statUpdater(entry[1]), entry[2]
+        tile.update, tile.name, tile.statName = statUpdater(entry[1]), entry[2], entry[1]
         tiles[#tiles + 1] = tile
         if entry[1] == "MOVESPEED" then panel.speed = tile end
     end
@@ -248,7 +391,8 @@ local function newRow(category, stat, update)
     row:SetSize(WIDTH, ROW)
     row.Background:ClearAllPoints()
     row.Background:SetAllPoints()
-    row.stat, row.update = stat, update
+    row.stat, row.update, row.statName = stat, update, stat.stat
+    row:HookScript("OnEnter", addCombatHint)
     category.rows[#category.rows + 1] = row
     return row
 end
@@ -340,7 +484,7 @@ layout = function()
     syncScroll()
 end
 
--- In a fight only Blizzard's own page may calculate the withheld stats. It keeps
+-- If a stat cannot even be printed in a fight, Blizzard's own page still can. It keeps
 -- running under the tiles, so this button simply shows it until the fight ends.
 local live = false
 local liveButton = CreateFrame("Button", nil, pane, "BackdropTemplate")
@@ -356,7 +500,7 @@ liveButton:SetScript("OnEnter", function(self)
     self:SetBackdropBorderColor(1, 0.82, 0.2, 1)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("Stats in combat")
-    GameTooltip:AddLine("The game hides some stats from addons during a fight, so the tiles show their last known values. "
+    GameTooltip:AddLine("Some stats could not be read during this fight and show their last known values. "
         .. "Blizzard's own page shows them live. The tiles return when the fight ends.", 1, 1, 1, true)
     GameTooltip:Show()
 end)
@@ -373,6 +517,7 @@ end
 
 local function readAll()
     local stale = false
+    if not InCombatLockdown() then rememberSources() end
     for _, tile in ipairs(tiles) do
         refreshTile(tile)
         stale = stale or tile.stale

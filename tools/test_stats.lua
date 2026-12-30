@@ -53,3 +53,22 @@ b.s.OnClick() assert(box.sh and not all[1].sh and b.sh and b.text.t=="Back to ti
 secret,combat=false,false reader.s.OnEvent(reader,"PLAYER_REGEN_ENABLED") assert(not box.sh and all[1].sh and not b.sh)
 secret,combat=true,true reader.s.OnEvent(reader,"PLAYER_REGEN_DISABLED") later() assert(b.sh,"fight starts with the window open")
 db.tiles=false ns.applyStats() assert(box.sh and not b.sh) print("LIVE STATS OK")
+-- live numbers: the game's values may only be printed, any sum or comparison raises
+local function sec(v) local bad=function() error("secret value used") end return setmetatable({v=v},{__add=bad,__sub=bad,__mul=bad,__div=bad,__unm=bad,__lt=bad,__le=bad,__len=bad}) end
+local function raw(v) return type(v)=="table" and v.v or v end
+local now={stat=51,armor=4000,ap=900,buff=0,crit=5,scrit=9,run=7,dodge=6.5} local function out(v) if secret then return sec(v) end return v end
+function UnitStat(_,i) return out(1),out(now.stat+i),out(0),out(0) end function UnitArmor() return out(1),out(now.armor),out(1),out(0) end
+function UnitAttackPower() return out(now.ap),out(now.buff),out(0) end function GetUnitSpeed() return out(0),out(now.run),out(0),out(4) end function IsSwimming() return false end
+function GetCritChance() return out(now.crit) end function GetRangedCritChance() return out(1) end function GetSpellCritChance() return out(now.scrit) end
+function GetMeleeHaste() return out(3) end function GetRangedHaste() return out(0),out(0) end function UnitSpellHaste() return out(0) end
+function GetHitModifier() return out(1) end GetRangedHitModifier=GetHitModifier GetSpellHitModifier=GetHitModifier function GetCombatRatingBonus() return out(0) end function GetSpellBonusDamage(i) return out(100-i) end
+function BreakUpLargeNumbers(x) if type(x)=="table" then return sec(tostring(x.v)) end return tostring(x) end
+C_StringUtil={TruncateWhenZero=function(x) x=raw(x) return sec(x==0 and "" or tostring(x)) end,WrapString=function(x,a,b) x=raw(x) return sec(x=="" and "" or a..x..b) end}
+local oldframe=frame frame=function(p,t) local f=oldframe(p,t) local mk=f.CreateFontString local function add(o) function o:SetFormattedText(f,...) local a={...} for i=1,select("#",...) do a[i]=raw(a[i]) end self.t=f:format(table.unpack(a)) end local st=o.SetText function o:SetText(x) st(self,raw(x)) end return o end
+ function f:CreateFontString() return add(mk(self)) end if f.Label then add(f.Label) add(f.Value) end return f end
+val.ARMOR=1 PAPERDOLL_STATCATEGORIES[3].stats[3]={stat="ATTACK_AP",hideAt=0} PAPERDOLL_STATCATEGORIES[5].stats[2]={stat="CRITCHANCE",hideAt=0} PAPERDOLL_STATCATEGORIES[4].stats[2]={stat="ARMOR"} PAPERDOLL_STATCATEGORIES[3].stats[1]={stat="MAINHAND_DAMAGE"} function UnitDamage() return out(80.2),out(121.6) end
+STAT_ARMOR,STAT_FORMAT,INVTYPE_WEAPONMAINHAND="Armor","%s:","Main Hand" CR_HIT_MELEE,CR_HIT_RANGED,CR_HIT_SPELL=6,7,8
+local function rowOf(n) for _,f in ipairs(all) do if f.stat and f.stat.stat==n then return f end end end
+t,rows,reader=fresh(true) assert(t["Stä"].Value.t=="52" and t["Speed"].Value.t=="7.0 yd",t["Speed"].Value.t) assert(rowOf("ARMOR").Value.t=="4000" and rowOf("ATTACK_AP").Value.t=="900" and rowOf("CRITCHANCE").Value.t=="9.0%" and rowOf("MAINHAND_DAMAGE").Value.t=="80-122")
+now.armor=5200 now.buff=150 now.stat=70 now.scrit=12.5 hook() assert(rowOf("ARMOR").Value.t=="5200","a buff in combat") assert(rowOf("ATTACK_AP").Value.t=="900 |cff20ff20+150|r" and t["Stä"].Value.t=="71" and rowOf("CRITCHANCE").Value.t=="12.5%")
+t,rows,reader=fresh(false) assert(rowOf("ARMOR").sh and rowOf("ARMOR").Label.t=="Armor:" and t["Stä"].Value.t=="71") print("LIVE NUMBERS OK")
