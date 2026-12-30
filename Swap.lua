@@ -302,6 +302,13 @@ function handlers.ADDON_LOADED(name)
     if db.hover == nil then db.hover = true end
     if db.tiles == nil then db.tiles = true end
     db.folded = db.folded or {}
+    if not db.schools then
+        local _, class = UnitClass("player")
+        db.schools = class == "PALADIN" and { [2] = true } or {} -- Holy
+    end
+    db.weapons = db.weapons or { shown = true }
+    db.weapons.hidden = db.weapons.hidden or {}
+    db.minimap = db.minimap or { shown = true, angle = 200, shape = "auto" }
     db.assign = db.assign or {}
     db.state = db.state or {}
     loading = true

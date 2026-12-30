@@ -88,6 +88,11 @@ local function refreshArrows()
     for _, arrow in ipairs(arrows) do arrow:SetShown(show) end
 end
 
+function ns.toggleHover()
+    ns.db().hover = not ns.db().hover
+    refreshArrows()
+end
+
 for _, slot in ipairs(slots) do
     local arrow = slot.popoutButton
     arrows[#arrows + 1] = arrow
@@ -145,15 +150,7 @@ local function openMenu(button)
             function() return #ns.situationsOf(id) == 0 end,
             function() ns.manualOnly(id) refreshAll() end)
         root:CreateDivider()
-        root:CreateCheckbox("Automatic swapping (all sets)",
-            function() return ns.db().enabled end,
-            function() ns.db().enabled = not ns.db().enabled ns.schedule() end)
-        root:CreateCheckbox("Show items on hover",
-            function() return ns.db().hover end,
-            function() ns.db().hover = not ns.db().hover refreshArrows() end)
-        root:CreateCheckbox("Tiles on the stats page",
-            function() return ns.db().tiles end,
-            function() ns.db().tiles = not ns.db().tiles ns.applyStats() end)
+        ns.addSettings(root:CreateButton("Settings"))
     end)
 end
 
@@ -224,15 +221,19 @@ SlashCmdList.SMARTGEARSETS = function(text)
         db.enabled = not db.enabled
         ns.schedule()
     elseif command == "hover" then
-        db.hover = not db.hover
-        refreshArrows()
+        ns.toggleHover()
     elseif command == "stats" then
         db.tiles = not db.tiles
         ns.applyStats()
+    elseif command == "weapons" then
+        ns.toggleWeaponButton()
+    elseif command == "minimap" then
+        ns.toggleMinimapButton()
     end
     ns.say("automatic swapping is " .. (db.enabled and "ON" or "OFF") .. ", hover list is "
         .. (db.hover and "ON" or "OFF") .. ", stat tiles are " .. (db.tiles and "ON" or "OFF")
-        .. ".  Switch them with  /sgs auto,  /sgs hover  and  /sgs stats.")
+        .. ", weapon button is " .. (db.weapons.shown and "ON" or "OFF")
+        .. ".  Switch them with  /sgs auto,  /sgs hover,  /sgs stats,  /sgs weapons  and  /sgs minimap.")
     for _, s in ipairs(ns.situations) do
         local name = ns.setInfo(db.assign[s.key])
         if name then print("   " .. s.label .. ": " .. name) end

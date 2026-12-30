@@ -43,6 +43,7 @@ C_EquipmentSet.UseEquipmentSet=function(id) uses=uses+1; local ok=not env.combat
 local handler
 function CreateFrame() return {SetScript=function(_,_,f) handler=f end,RegisterEvent=function() end} end
 fire=function(e,...) handler(nil,e,...) end
+function UnitClass() return "Paladin","PALADIN" end
 local ns={}
 local function load() assert(loadfile("Swap.lua"))("SmartGearSets",ns); fire("ADDON_LOADED","SmartGearSets"); fire("PLAYER_ENTERING_WORLD"); run(3) end
 local n=0

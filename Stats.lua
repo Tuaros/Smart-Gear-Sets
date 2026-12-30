@@ -93,28 +93,54 @@ local function refreshTile(tile)
     if tile.update and fill(tile, tile.update) then tile.caption:SetText(tile.name()) end
 end
 
+-- Categories --------------------------------------------------------------------
+
+-- The list is a plain frame inside a clipped window. The scroll bar only says
+-- how far down we are; the list is moved here, straight from the bar's position.
+local window = CreateFrame("Frame", nil, panel)
+window:SetPoint("TOPLEFT", 10, -10 - 2 * (TILE_HEIGHT + GAP) - 2)
+window:SetPoint("BOTTOMRIGHT", -30, 32)
+window:SetClipsChildren(true)
+window:EnableMouseWheel(true)
+local content = CreateFrame("Frame", nil, window)
+content:SetSize(WIDTH, 1)
+content:SetPoint("TOPLEFT")
+local bar = CreateFrame("EventFrame", nil, panel, "MinimalScrollBar")
+bar:SetPoint("TOPLEFT", window, "TOPRIGHT", 5, -2)
+bar:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", 5, 2)
+bar:SetHideIfUnscrollable(true)
+window:SetScript("OnMouseWheel", function(_, direction) bar:ScrollStepInDirection(-direction) end)
+
+local listHeight, seenList, seenWindow, offset = 1, nil, nil, 0
+
+local function syncScroll()
+    local windowHeight = window:GetHeight()
+    if windowHeight <= 0 then return end
+    local range = math.max(listHeight - windowHeight, 0)
+    if listHeight ~= seenList or windowHeight ~= seenWindow then
+        -- A category was folded or a row came or went: stay where we were.
+        seenList, seenWindow = listHeight, windowHeight
+        bar:SetVisibleExtentPercentage(range > 0 and windowHeight / listHeight or 1)
+        bar:SetPanExtentPercentage(range > 0 and math.min(2 * ROW / range, 1) or 0)
+        bar:SetScrollPercentage(range > 0 and math.min(offset / range, 1) or 0, true)
+    end
+    local wanted = range * (bar:GetScrollPercentage() or 0)
+    if wanted ~= offset then
+        offset = wanted
+        content:ClearAllPoints()
+        content:SetPoint("TOPLEFT", 0, offset)
+    end
+end
+
 -- Mounting changes speed without telling the stats page.
 local sinceSpeed = 0
 panel:SetScript("OnUpdate", function(_, elapsed)
+    syncScroll()
     sinceSpeed = sinceSpeed + elapsed
     if sinceSpeed < 0.5 then return end
     sinceSpeed = 0
     refreshTile(panel.speed)
 end)
-
--- Categories --------------------------------------------------------------------
-
-local scroll = CreateFrame("ScrollFrame", nil, panel)
-scroll:SetPoint("TOPLEFT", 10, -10 - 2 * (TILE_HEIGHT + GAP) - 2)
-scroll:SetPoint("BOTTOMRIGHT", -30, 32)
-local content = CreateFrame("Frame", nil, scroll)
-content:SetSize(WIDTH, 1)
-scroll:SetScrollChild(content)
-local bar = CreateFrame("EventFrame", nil, panel, "MinimalScrollBar")
-bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5, -2)
-bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5, 2)
-bar:SetHideIfUnscrollable(true)
-ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
 
 local layout
 
@@ -146,6 +172,68 @@ local function newCategory(key, title)
     return category
 end
 
+-- Spell damage per school: optional rows under Blizzard's Spell Damage, which
+-- itself only shows the lowest school and keeps the rest in its tooltip.
+local SCHOOLS = { 2, 3, 4, 5, 6, 7 } -- the game's numbers, Holy to Arcane
+
+local function schoolName(school)
+    return _G["DAMAGE_SCHOOL" .. school] or ("School " .. school)
+end
+
+local function schoolLabel(school)
+    return ("|TInterface\\PaperDollInfoFrame\\SpellSchoolIcon%d:12|t %s"):format(school, schoolName(school))
+end
+
+function ns.addSchools(root)
+    for _, school in ipairs(SCHOOLS) do
+        root:CreateCheckbox(schoolLabel(school),
+            function() return ns.db().schools[school] end,
+            function()
+                ns.db().schools[school] = not ns.db().schools[school] or nil
+                ns.refreshStats()
+            end)
+    end
+end
+
+local function openSchools(row)
+    GameTooltip:Hide()
+    MenuUtil.CreateContextMenu(row, function(_, root)
+        root:CreateTitle("Spell damage to show")
+        ns.addSchools(root)
+    end)
+end
+
+local function addSchoolHint()
+    GameTooltip:AddLine("Click to choose which schools are shown", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end
+
+local function schoolStat(school)
+    local stat = { stat = "SCHOOL" .. school, showFunc = function() return ns.db().schools[school] end }
+    return stat, function(row)
+        local bonus = BreakUpLargeNumbers(GetSpellBonusDamage(school))
+        row.Label:SetText("   " .. schoolLabel(school) .. ":")
+        row.Value:SetText(bonus)
+        row.tooltip = HIGHLIGHT_FONT_COLOR_CODE .. schoolName(school) .. " spell damage " .. bonus .. FONT_COLOR_CODE_CLOSE
+        row:Show()
+    end
+end
+
+local function newRow(category, stat, update)
+    local row = CreateFrame("Frame", nil, content, "CharacterStatFrameTemplate")
+    row:SetSize(WIDTH, ROW)
+    row.Background:ClearAllPoints()
+    row.Background:SetAllPoints()
+    row.stat, row.update = stat, update
+    category.rows[#category.rows + 1] = row
+    return row
+end
+
+local function openSchoolsOnClick(row)
+    row:HookScript("OnEnter", addSchoolHint)
+    row:HookScript("OnMouseUp", openSchools)
+end
+
 local categories = {}
 for index, data in ipairs(PAPERDOLL_STATCATEGORIES) do
     local rows = {}
@@ -159,12 +247,11 @@ for index, data in ipairs(PAPERDOLL_STATCATEGORIES) do
     if (data.unit or "player") == "player" and #rows > 0 then
         local category = newCategory("category" .. index, data.categoryName)
         for _, stat in ipairs(rows) do
-            local row = CreateFrame("Frame", nil, content, "CharacterStatFrameTemplate")
-            row:SetSize(WIDTH, ROW)
-            row.Background:ClearAllPoints()
-            row.Background:SetAllPoints()
-            row.stat, row.update = stat, statUpdater(stat.stat)
-            category.rows[#category.rows + 1] = row
+            local row = newRow(category, stat, statUpdater(stat.stat))
+            if stat.stat == "SPELLPOWER" then
+                openSchoolsOnClick(row)
+                for _, school in ipairs(SCHOOLS) do openSchoolsOnClick(newRow(category, schoolStat(school))) end
+            end
         end
         categories[#categories + 1] = category
     end
@@ -224,7 +311,9 @@ layout = function()
         end
         if any then y = y + 4 end
     end
-    content:SetHeight(math.max(y, 1))
+    listHeight = math.max(y, 1)
+    content:SetHeight(listHeight)
+    syncScroll()
 end
 
 local function refresh()
@@ -242,6 +331,8 @@ local function refresh()
     end
     layout()
 end
+
+ns.refreshStats = refresh
 
 -- Switching between this view and Blizzard's ---------------------------------------
 
