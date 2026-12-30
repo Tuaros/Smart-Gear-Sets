@@ -5,7 +5,7 @@
 -- items too: whatever you swap in a fight, everything already has its button.
 local ADDON, ns = ...
 
-local ICON, PITCH, PER_ROW = 37, 46, 6
+local ICON, PITCH, PER_ROW = 37, 46, 4
 local QUESTION_MARK = 134400
 
 local groups = {}
@@ -152,19 +152,30 @@ function Group:refreshLook()
     end
 end
 
+-- The list grows upwards: the first row sits right above the button. Only when
+-- there is no room above it does it open below and grow downwards.
 function Group:placeList(launcher)
     local count = launcher.count or 0
     local columns = math.max(1, math.min(count, PER_ROW))
     local rows = math.max(1, math.ceil(count / PER_ROW))
     local list, anchor = launcher.list, self.launchers[1].button
-    list:SetSize(columns * PITCH, rows * PITCH)
+    local height = rows * PITCH
+    list:SetSize(columns * PITCH, height)
     list:ClearAllPoints()
-    -- Open away from the nearest screen edge.
-    local _, y = anchor:GetCenter()
-    if y and y * anchor:GetEffectiveScale() > UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2 then
-        list:SetPoint("TOP", launcher.button, "BOTTOM", 0, -4)
-    else
+    local top = anchor:GetTop()
+    local room = top and UIParent:GetHeight() * UIParent:GetEffectiveScale() / anchor:GetEffectiveScale() - top
+    local up = not room or room >= height + 4
+    if up then
         list:SetPoint("BOTTOM", launcher.button, "TOP", 0, 4)
+    else
+        list:SetPoint("TOP", launcher.button, "BOTTOM", 0, -4)
+    end
+    local corner, direction = up and "BOTTOMLEFT" or "TOPLEFT", up and 1 or -1
+    for i = 1, count do
+        local choice = launcher.choices[i]
+        choice:ClearAllPoints()
+        choice:SetPoint(corner, ((i - 1) % PER_ROW) * PITCH + (PITCH - ICON) / 2,
+            direction * (math.floor((i - 1) / PER_ROW) * PITCH + (PITCH - ICON) / 2))
     end
 end
 
@@ -181,9 +192,6 @@ function Group:fill(launcher)
             choice.icon:SetDesaturated(hidden and true or false)
             choice.icon:SetAlpha(hidden and 0.35 or 1)
             launcher.setup(choice, entry)
-            choice:ClearAllPoints()
-            choice:SetPoint("TOPLEFT", ((count - 1) % PER_ROW) * PITCH + (PITCH - ICON) / 2,
-                -math.floor((count - 1) / PER_ROW) * PITCH - (PITCH - ICON) / 2)
             choice:Show()
         end
     end

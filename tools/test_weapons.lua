@@ -2,7 +2,7 @@
 local combat=false local prot={SetAttribute=1,Show=1,Hide=1,SetShown=1,SetPoint=1,SetFrameStrata=1,ClearAllPoints=1,SetSize=1,StartMoving=1}
 local function frame(secure) local raw={at={},s={},sh=true} local m={}
  function m:SetAttribute(k,v) self.at[k]=v end function m:GetAttribute(k) return self.at[k] end function m:Show() self.sh=true end function m:Hide() self.sh=false end function m:SetShown(v) assert(type(v)=="boolean") self.sh=v end function m:IsShown() return self.sh end
- function m:SetScript(k,f) self.s[k]=f end m.HookScript=m.SetScript function m:CreateFontString() return self:CreateTexture() end function m:GetCenter() return 100,self.cy or 100 end function m:GetEffectiveScale() return 1 end function m:GetHeight() return 1000 end
+ function m:SetScript(k,f) self.s[k]=f end m.HookScript=m.SetScript function m:CreateFontString() return self:CreateTexture() end function m:GetCenter() return 100,self.cy or 100 end function m:GetTop() return (self.cy or 100)+18 end function m:GetEffectiveScale() return 1 end function m:GetHeight() return 1000 end
  function m:SetPoint(...) self.pt={...} end function m:GetPoint() return "CENTER",nil,"CENTER",5,6 end function m:GetFrameLevel() return 1 end function m:CreateAnimationGroup() local g=frame(false) function g:CreateAnimation() return frame(false) end return g end function m:SetCooldown(a,b) self.cd={a,b} end function m:SetSize(w,h) self.w,self.h=w,h end
  function m:CreateTexture() local t=frame(false) function t:SetTexture(x) self.tex=x end return t end
  return setmetatable(raw,{__index=function(_,k) if m[k] then if secure and prot[k] then return function(...) assert(not combat,"BLOCKED "..k) return m[k](...) end end return m[k] end if type(k)=="string" and k:match("^[A-Z]") then return function() end end end}) end
@@ -34,8 +34,11 @@ shift=true fire("MODIFIER_STATE_CHANGED") assert(#mains()==4) fire("PLAYER_REGEN
 fire("MODIFIER_STATE_CHANGED") mains()[1].s.PostClick(mains()[1]) assert(not db.weapons.hidden[10])
 worn[16]=12 fire("PLAYER_EQUIPMENT_CHANGED") assert(M.icon.tex=="tex12") ns.toggleGroup("weapons") assert(db.weapons.shown) cb["EditMode.Enter"]() cb["EditMode.Exit"]()
 combat=false fire("PLAYER_REGEN_ENABLED") assert(#mains()==4,"shift still held") c=mains() c[2].s.PostClick(c[2]) shift=false ML:Hide() ML.s.OnHide() assert(#mains()==4 and next(db.weapons.hidden)==nil)
+-- four in a row, first row right above the button, the next one on top of it
+fits[16]={10,11,12,13,14} fire("BAG_UPDATE_DELAYED") local c=mains() assert(#c==6 and ML.w==4*46 and ML.h==2*46 and ML.pt[1]=="BOTTOM") assert(c[1].pt[1]=="BOTTOMLEFT" and c[4].pt[2]==c[1].pt[2]+3*46 and c[4].pt[3]==c[1].pt[3] and c[5].pt[2]==c[1].pt[2] and c[5].pt[3]==c[1].pt[3]+46)
+M.cy=900 fire("BAG_UPDATE_DELAYED") assert(ML.pt[1]=="TOP" and mains()[5].pt[3]==mains()[1].pt[3]-46 and mains()[1].pt[1]=="TOPLEFT","no room above") M.cy=nil fits[16]={10,11,12} fire("BAG_UPDATE_DELAYED") assert(ML.pt[1]=="BOTTOM")
 -- moving only in Edit Mode
-M.s.OnDragStart() M.s.OnDragStop() assert(not db.weapons.position) cb["EditMode.Enter"]() assert(M.at.editing==true) M.cy=900 M.s.OnDragStart() M.s.OnDragStop() assert(db.weapons.position[3]==5 and ML.pt[1]=="TOP") cb["EditMode.Exit"]() assert(M.at.editing==false)
+M.s.OnDragStart() M.s.OnDragStop() assert(not db.weapons.position) cb["EditMode.Enter"]() assert(M.at.editing==true) M.cy=970 M.s.OnDragStart() M.s.OnDragStop() assert(db.weapons.position[3]==5 and ML.pt[1]=="TOP") cb["EditMode.Exit"]() assert(M.at.editing==false)
 M.s.OnMouseUp(M,"RightButton") assert(opened) ns.toggleGroup("weapons") assert(not M.sh and not O.sh and not rule) ns.toggleGroup("weapons") assert(M.sh and rule)
 ns.resetPositions() assert(not db.weapons.position) fits[17]={} worn[17]=nil fire("BAG_UPDATE_DELAYED") assert(not rule and not O.sh) print("WEAPONS OK")
 -- sets and trinkets on the same base
