@@ -2,7 +2,7 @@
 ## Title: Smart Gear Sets
 ## Notes: Hover a gear slot to pick items from your bags, and let your Blizzard Equipment Manager sets swap by situation.
 ## Author: Tuaros
-## Version: 1.7.0
+## Version: 1.7.1
 ## X-Website: https://github.com/Tuaros/Smart-Gear-Sets
 ## X-License: MIT
 ## IconTexture: Interface\AddOns\SmartGearSets\Icon

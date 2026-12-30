@@ -26,7 +26,7 @@ local function newTrinketButton(name, slot)
         onLook = function(self)
             local queued = ns.queuedItem(slot)
             self.waiting:SetShown(queued ~= nil)
-            if queued then self.waiting:SetTexture(C_Item.GetItemIconByID(queued)) end
+            if queued then self.waiting.icon:SetTexture(C_Item.GetItemIconByID(queued)) end
             -- The game may keep cooldowns to itself in a fight; the clock then just runs on.
             pcall(function()
                 local start, duration = GetInventoryItemCooldown("player", slot)
@@ -44,10 +44,7 @@ local function newTrinketButton(name, slot)
     launcher.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
     launcher.cooldown:SetAllPoints(button.icon)
     launcher.cooldown:EnableMouse(false)
-    launcher.waiting = launcher.cooldown:CreateTexture(nil, "OVERLAY")
-    launcher.waiting:SetSize(18, 18)
-    launcher.waiting:SetPoint("TOPRIGHT", button, "TOPRIGHT", 5, 5)
-    launcher.waiting:Hide()
+    launcher.waiting = ns.addWaitingIcon(button)
 end
 
 newTrinketButton("Trinket1", 13)

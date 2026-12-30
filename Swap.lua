@@ -169,6 +169,23 @@ local function reportMissing(id, always)
     end
 end
 
+-- The set that is going on, or waiting for the end of a fight. For the small icon
+-- on the set button.
+local playerSwap -- a set you put on yourself, until the game says it is done
+
+local function tellSetButton()
+    if ns.onSetChanged then ns.onSetChanged() end
+end
+
+function ns.pendingSet()
+    if applying then return applying.id end
+    if playerSwap ~= nil then return playerSwap end
+    local state = db.state
+    if state.request then return state.request.id end
+    if state.retry then return state.current end
+    return nil
+end
+
 local ownCall = false
 local function useSet(id)
     ownCall = true
@@ -193,12 +210,14 @@ local function finishApply(token)
         if token.combat or InCombatLockdown() then
             -- A fight got in the way: finish the job afterwards.
             if not token.request then state.retry = true end
+            tellSetButton()
             schedule()
             return
         end
         reportMissing(token.id, true)
     end
     if token.request and state.request == token.request then state.request = nil end
+    tellSetButton()
     schedule()
 end
 
@@ -209,6 +228,7 @@ local function apply(id, request)
     if request then
         if isEquipped then
             state.request = nil
+            tellSetButton()
             schedule()
             return
         end
@@ -224,6 +244,7 @@ local function apply(id, request)
     end
     local token = { id = id, request = request }
     applying = token
+    tellSetButton()
     useSet(id)
     C_Timer.After(SWAP_TIMEOUT, function() finishApply(token) end)
 end
@@ -354,6 +375,7 @@ update = function()
     local request = state.request
     if request and not setInfo(request.id) then
         state.request, request = nil, nil
+        tellSetButton()
     end
     if request and not request.normalGear then
         -- Your own choice beats everything until the situation changes.
@@ -580,6 +602,10 @@ function handlers.PLAYER_ENTERING_WORLD()
 end
 
 function handlers.EQUIPMENT_SWAP_FINISHED(success, id)
+    if playerSwap ~= nil then
+        playerSwap = nil
+        tellSetButton()
+    end
     if applying then
         if id == applying.id then
             local token = applying
@@ -625,6 +651,7 @@ function handlers.ACTIVE_TALENT_GROUP_CHANGED()
     local id = db.assign["spec" .. spec]
     if db.enabled and id ~= nil and setInfo(id) then
         db.state.request = { id = id, normalGear = true }
+        tellSetButton()
         schedule()
     end
 end
@@ -633,6 +660,7 @@ function ns.wearAfterCombat(id)
     local name, isEquipped = setInfo(id)
     if not name or isEquipped then return end
     db.state.request = { id = id }
+    tellSetButton()
     say("\"" .. name .. "\" goes on after combat.")
     schedule()
 end
@@ -644,6 +672,17 @@ hooksecurefunc(Sets, "UseEquipmentSet", function(id)
         ns.wearAfterCombat(id)
     else
         db.state.request = nil -- the latest choice wins
+        local _, isEquipped = setInfo(id)
+        if not isEquipped then
+            playerSwap = id
+            C_Timer.After(SWAP_TIMEOUT, function()
+                if playerSwap == id then
+                    playerSwap = nil
+                    tellSetButton()
+                end
+            end)
+        end
+        tellSetButton()
         reportMissing(id)
     end
 end)

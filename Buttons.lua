@@ -304,6 +304,31 @@ function ns.resetPositions()
     end
 end
 
+-- A small pulsing icon in the top right corner: this is on its way.
+function ns.addWaitingIcon(button, parent)
+    local waiting = CreateFrame("Frame", nil, parent or button)
+    waiting:SetSize(20, 20)
+    waiting:SetPoint("TOPRIGHT", button, "TOPRIGHT", 6, 6)
+    waiting:SetFrameLevel(button:GetFrameLevel() + 5)
+    local edge = waiting:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(1, 0.82, 0.2, 1)
+    waiting.icon = waiting:CreateTexture(nil, "ARTWORK")
+    waiting.icon:SetAllPoints()
+    waiting.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local pulse = waiting:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.35)
+    fade:SetDuration(0.6)
+    waiting:SetScript("OnShow", function() pulse:Play() end)
+    waiting:SetScript("OnHide", function() pulse:Stop() end)
+    waiting:Hide()
+    return waiting
+end
+
 -- Shared by the weapon and trinket lists: what you wear or carry for these slots,
 -- from the same source as the character window.
 function ns.findItems(slots)

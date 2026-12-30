@@ -145,4 +145,9 @@ reset() wear("hhelm",1) assert(not popup,"belongs to another set") reset() wear(
 reset() wear("carrot",13) wear("newhelm",1) assert(not popup,"would also save the trinket")
 -- trinket picked in combat waits
 reset() regen(true) ns.queueItem(14,num("carrot")) assert(ns.queuedItem(14)) run(4) assert(W[14]=="trB") regen(false) run(3) assert(W[14]=="carrot" and not ns.queuedItem(14)) regen(true) ns.queueItem(14,num("trB")) ns.queueItem(14,num("carrot")) regen(false) run(3) assert(W[14]=="carrot","cancelled")
+-- the set on its way is known from the click until it is on
+reset() assert(ns.pendingSet()==nil) local told=0 ns.onSetChanged=function() told=told+1 end
+regen(true) C_EquipmentSet.UseEquipmentSet(1) assert(ns.pendingSet()==1 and told>0) run(4) assert(ns.pendingSet()==1) C_EquipmentSet.UseEquipmentSet(4) run(1) assert(ns.pendingSet()==4) told=0 regen(false) run(0.25) assert(ns.pendingSet()==4) run(4) eq(heal,"pending heal") assert(ns.pendingSet()==nil and told>0)
+C_EquipmentSet.UseEquipmentSet(0) assert(ns.pendingSet()==0) run(3) assert(ns.pendingSet()==nil) C_EquipmentSet.UseEquipmentSet(0) assert(ns.pendingSet()==nil,"already worn")
+reset() ns.toggle(1,"mount") run(1) uses=0 env.mounted=true fire("PLAYER_MOUNT_DISPLAY_CHANGED") while uses==0 do run(0.02) end assert(ns.pendingSet()==1) regen(true) run(6) assert(ns.pendingSet()==1,"interrupted automatic set waits") regen(false) run(5) assert(ns.pendingSet()==nil)
 io.write("OK ",n," gear checks\n")

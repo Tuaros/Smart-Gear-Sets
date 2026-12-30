@@ -16,7 +16,7 @@ local function findSets()
     return list
 end
 
-sets:addLauncher("Set", {
+local launcher = sets:addLauncher("Set", {
     find = findSets,
     setup = function(choice, entry)
         choice:SetAttribute("type", "equipmentset")
@@ -39,8 +39,21 @@ sets:addLauncher("Set", {
         for _, item in ipairs(ns.missingItems(entry.id)) do
             GameTooltip:AddLine("Missing: " .. item, 1, 0.3, 0.3)
         end
-        if InCombatLockdown() then GameTooltip:AddLine("Goes on after combat", 0.6, 0.6, 0.6) end
+        if ns.pendingSet() == entry.id then
+            GameTooltip:AddLine(InCombatLockdown() and "Waiting for the end of combat" or "Going on now", 0.3, 1, 0.3)
+        elseif InCombatLockdown() then
+            GameTooltip:AddLine("Goes on after combat", 0.6, 0.6, 0.6)
+        end
+    end,
+    -- The set that is on its way, in the corner.
+    onLook = function(self)
+        local id = ns.pendingSet()
+        local name, icon
+        if id ~= nil then name, icon = Sets.GetEquipmentSetInfo(id) end
+        self.waiting:SetShown(name ~= nil)
+        if name then self.waiting.icon:SetTexture(icon or DEFAULT_ICON) end
     end,
 })
+launcher.waiting = ns.addWaitingIcon(launcher.button)
 
 function ns.onSetChanged() sets:refreshLook() end
